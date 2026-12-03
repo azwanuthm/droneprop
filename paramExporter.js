@@ -600,7 +600,7 @@ export function buildHTMLReport(p, d, m) {
   <!-- BAHAGIAN 6: MODEL, ANDAIAN & LIMITASI -->
   <h2 class="page-break">6. Model Matematik, Andaian Fizikal &amp; Limitasi</h2>
   <div class="study-box">
-    <p><strong>Enjin BEMT 20-Segmen:</strong> Menyelesaikan keseimbangan $dT_{BE} = dT_{Mom}$ secara berangka (<em>bisection</em> 22 langkah × 3 lelaran <em>a'</em>) dengan Faktor Kehilangan Prandtl (<em>F = F<sub>tip</sub>·F<sub>root</sub></em>).</p>
+    <p><strong>Enjin BEMT 20-Segmen:</strong> Menyelesaikan keseimbangan <em>dT<sub>BE</sub> = dT<sub>Mom</sub></em> secara berangka (<em>bisection</em> 22 langkah × 3 lelaran <em>a'</em>) dengan Faktor Kehilangan Prandtl (<em>F = F<sub>tip</sub>·F<sub>root</sub></em>).</p>
     <ul>
       <li><strong>Aliran 1D/Kuasi-3D Mantap:</strong> Mengabaikan aliran jejari (<em>spanwise cross-flow</em>), gangguan lengan dron (<em>arm blockage</em>), dan kesan tanah (<em>ground effect</em>).</li>
       <li><strong>Polar Aerofoil Semi-Empirikal:</strong> Menggunakan model analitikal <em>Low-Re</em> + peralihan pasca-<em>stall</em> Viterna (anggaran ralat lazim ±5–12% bagi tujahan dan ±10–20% bagi tork berbanding terowong angin penuh UIUC/XFOIL).</li>
@@ -631,7 +631,7 @@ export function buildHTMLReport(p, d, m) {
     <h3>Soalan Panduan Perbincangan Pelajar</h3>
     <ol>
       <li>Merujuk <strong>Graf 1</strong> dan <strong>Jadual 20 Stesen</strong>, mengapakah daya tujahan memuncak di zon 65%–85%R dan menjunam mendadak apabila menghampiri 100% hujung bilah?</li>
-      <li>Merujuk <strong>Graf 3 (RPM Sweep)</strong>, terangkan mengapa kecekapan (gf/W) sentiasa merosot apabila RPM dinaikkan, berdasarkan hubungan $T \propto N^2$ dan $P \propto N^3$.</li>
+      <li>Merujuk <strong>Graf 3 (RPM Sweep)</strong>, terangkan mengapa kecekapan (gf/W) sentiasa merosot apabila RPM dinaikkan, berdasarkan hubungan <em>T ∝ N<sup>2</sup></em> dan <em>P ∝ N<sup>3</sup></em>.</li>
       <li>Merujuk jadual <strong>What-If Trade-Off</strong>, apakah kompromi utama antara menaikkan <em>Pitch</em> berbanding menambah bilangan bilah?</li>
       <li>Bandingkan keputusan BEMT dengan simulasi CFD 3D anda—apakah punca utama perbezaan 5%–15% yang terhasil?</li>
     </ol>

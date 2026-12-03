@@ -1,0 +1,388 @@
+// Konduktor Utama: Studio Propeller Dron (BEMT) + Prop Guard Duct + Eksport STEP/STL
+import * as THREE from 'three';
+import { STLExporter } from 'three/examples/jsm/exporters/STLExporter.js';
+import { OBJExporter } from 'three/examples/jsm/exporters/OBJExporter.js';
+
+import { PRESETS } from './presets.js';
+import { solveBEMT, enforceConstraints } from './aeroMath.js';
+import { createViewer } from './viewer3D.js';
+import { rebuildProp3D } from './propBuilder.js';
+import { rebuildDuct3D } from './ductBuilder.js';
+import { drawCharts2D } from './charts2D.js';
+import { buildReportText, downloadHTMLReport } from './paramExporter.js';
+
+const $ = (id) => document.getElementById(id);
+const viewer = createViewer($('canvasWrap'));
+
+let activeWorkspace = 'prop';
+let lastMetrics = null;
+
+function readState() {
+  const rawP = {
+    diameterIn: Number($('inpDiam').value),
+    pitchIn: Number($('inpPitch').value),
+    blades: Number($('inpBlades').value),
+    rotationDir: $('selRotDir').value,
+    airfoilType: $('selAirfoil').value,
+    planform: $('selPlanform').value,
+    chordScale: Number($('inpChordScale').value),
+    washoutDeg: Number($('inpWashout').value),
+    sweepAmp: Number($('inpSweep').value),
+    thickRoot: Number($('inpThickRoot').value),
+    thickTip: Number($('inpThickTip').value),
+    teMin: Number($('inpTEMin').value),
+    hubDiam: Number($('inpHubDiam').value),
+    hubHeight: Number($('inpHubHeight').value),
+    shaftBore: Number($('inpShaftBore').value),
+    rpm: Number($('inpRPM').value),
+    flightSpeed: Number($('inpVinf').value),
+    altitudeM: Number($('inpAlt').value),
+    droneMassG: Number($('inpMass').value),
+    rotorCount: Number($('selRotors').value),
+    batteryCells: Number($('selCells').value),
+    batteryMah: Number($('inpMah').value)
+  };
+
+  const rawD = {
+    enableDuct: $('chkEnableDuct').checked,
+    tipClearance: Number($('inpDuctGap').value),
+    ductHeight: Number($('inpDuctH').value),
+    wallThick: Number($('inpDuctWall').value),
+    inletLip: $('chkInletLip').checked,
+    strutCount: Number($('inpStruts').value),
+    strutWidth: Number($('inpStrutW').value),
+    strutHeight: Number($('inpStrutH').value),
+    motorMountDiam: Number($('inpMountDiam').value),
+    showCfdDomain: $('chkCfdDomain').checked
+  };
+
+  return enforceConstraints(rawP, rawD);
+}
+
+function syncLabels(p, d, m) {
+  $('propCodeBadge').textContent = m.propCode;
+  $('valDiam').textContent = `${p.diameterIn.toFixed(1)}" (${m.diameterMm.toFixed(1)} mm)`;
+  $('valPitch').textContent = `${p.pitchIn.toFixed(1)}"`;
+  $('valBlades').textContent = p.blades;
+  $('valRPM').textContent = `${p.rpm.toLocaleString()} rpm`;
+  $('valVinf').textContent = p.flightSpeed <= 0.05 ? '0.0 m/s (Hover)' : `${p.flightSpeed.toFixed(1)} m/s`;
+  $('valAlt').textContent = `${p.altitudeM} m`;
+  $('valMass').textContent = `${p.droneMassG} g`;
+  $('valMah').textContent = `${p.batteryMah} mAh`;
+
+  $('valChordScale').textContent = `${p.chordScale.toFixed(2)}×`;
+  $('valWashout').textContent = `${p.washoutDeg.toFixed(1)}°`;
+  $('valSweep').textContent = `${p.sweepAmp.toFixed(1)} mm`;
+  $('valThickRoot').textContent = `${p.thickRoot.toFixed(1)}%`;
+  $('valThickTip').textContent = `${p.thickTip.toFixed(1)}%`;
+  $('valTEMin').textContent = `${p.teMin.toFixed(2)} mm`;
+  $('valShaftBore').textContent = `${p.shaftBore.toFixed(1)} mm`;
+  $('valHubDiam').textContent = `${p.hubDiam.toFixed(1)} mm`;
+  $('valHubHeight').textContent = `${p.hubHeight.toFixed(1)} mm`;
+
+  // Label Duct
+  $('valDuctGap').textContent = `${d.tipClearance.toFixed(1)} mm`;
+  $('valDuctH').textContent = `${d.ductHeight.toFixed(0)} mm`;
+  $('valDuctWall').textContent = `${d.wallThick.toFixed(1)} mm`;
+  $('valStruts').textContent = d.strutCount;
+  $('valStrutW').textContent = `${d.strutWidth.toFixed(1)} mm`;
+  $('valStrutH').textContent = `${d.strutHeight.toFixed(1)} mm`;
+  $('valMountDiam').textContent = `${d.motorMountDiam.toFixed(1)} mm`;
+
+  $('syncProp').textContent = `${p.diameterIn.toFixed(1)}"`;
+  $('syncBore').textContent = `${(m.diameterMm + 2 * d.tipClearance).toFixed(1)} mm`;
+  $('syncGap').textContent = `${d.tipClearance.toFixed(1)} mm`;
+  $('syncBlades').textContent = p.blades;
+}
+
+function renderDiagnostics(diags) {
+  const box = $('diagBox');
+  if (!diags || diags.length === 0) {
+    box.className = 'rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-[10.5px] leading-snug text-emerald-800 font-semibold';
+    box.innerHTML = '✓ Reka Bentuk Seimbang (Dalam Julat Industri)';
+    return;
+  }
+  const hasErr = diags.some((item) => item.level === 'error');
+  box.className = hasErr
+    ? 'rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-[10.5px] leading-snug text-rose-800 space-y-1'
+    : 'rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-[10.5px] leading-snug text-amber-800 space-y-1';
+
+  const top = [...diags]
+    .sort((a, b) => (a.level === 'error' ? -1 : 1) - (b.level === 'error' ? -1 : 1))
+    .slice(0, 3);
+  box.innerHTML = top
+    .map((item) => `<div class="font-semibold">${item.level === 'error' ? '⛔' : '⚠'} ${item.text}</div>`)
+    .join('');
+}
+
+function updateAll() {
+  const { p, d } = readState();
+  const m = solveBEMT(p, d);
+  lastMetrics = { p, d, m };
+
+  syncLabels(p, d, m);
+  renderDiagnostics(m.diagnostics);
+
+  // Panel Metrik Kanan Bawah
+  $('badgeFlightMode').textContent = p.flightSpeed <= 0.05 ? 'HOVER' : `CLIMB ${p.flightSpeed.toFixed(0)}m/s`;
+  $('outThrust').textContent = `${m.thrustGf.toFixed(0)} gf (${m.totalThrustN.toFixed(2)} N)`;
+  $('outPower').textContent = `${m.elecPowerW.toFixed(1)} W`;
+  $('outEff').textContent = `${m.effGfPerW.toFixed(2)} gf/W`;
+
+  if (m.figureOfMerit !== null) {
+    $('lblFmEta').textContent = 'Figure of Merit (FM)';
+    $('outFmEta').textContent = `${(m.figureOfMerit * 100).toFixed(1)}%`;
+  } else {
+    $('lblFmEta').textContent = 'Kecekapan Propulsif';
+    $('outFmEta').textContent = `${(m.propEff * 100).toFixed(1)}%`;
+  }
+
+  const machEl = $('outMach');
+  machEl.textContent = `${m.uTip.toFixed(0)} m/s (M=${m.tipMach.toFixed(2)})`;
+  machEl.className = m.tipMach < 0.60 ? 'font-bold text-emerald-400' : (m.tipMach <= 0.70 ? 'font-bold text-amber-300' : 'font-bold text-rose-400');
+
+  $('outCoeffs').textContent = `${m.ct.toFixed(3)} / ${m.cp.toFixed(3)} / ${m.advanceRatioJ.toFixed(2)}`;
+  $('outNoise').textContent = `${m.splDba.toFixed(1)} dBA (${m.bpfHz.toFixed(0)} Hz)`;
+
+  const twrEl = $('outTWR');
+  twrEl.textContent = `${m.twr.toFixed(2)}:1`;
+  twrEl.className = m.twr >= 2.0 ? 'font-bold text-emerald-400' : (m.twr >= 1.4 ? 'font-bold text-amber-300' : 'font-bold text-rose-400');
+
+  $('outCurrent').textContent = `${m.currentPerMotorA.toFixed(1)} A / motor`;
+  $('outFlightTime').textContent = `${m.estHoverMin.toFixed(1)} min`;
+
+  // Bina semula 3D
+  const isDuctWs = activeWorkspace === 'duct';
+  rebuildProp3D(p, viewer, {
+    showRibs: !isDuctWs && $('chkRibs').checked,
+    showAxis: $('chkAxis').checked
+  });
+
+  rebuildDuct3D(p, d, viewer, {
+    visible: d.enableDuct || isDuctWs,
+    solidMode: isDuctWs
+  });
+
+  // Graf 2D
+  const stIdx = Number($('selStation').value);
+  drawCharts2D(p, m, stIdx, $('canvasAirfoil'), $('canvasTriangle'), $('canvasSpan'), $('stationBadge'));
+}
+
+// --- Penukar Workspace ---
+function switchWorkspace(ws) {
+  activeWorkspace = ws;
+  const isProp = ws === 'prop';
+  $('wsProp').classList.toggle('hidden', !isProp);
+  $('wsDuct').classList.toggle('hidden', isProp);
+  $('wsDuct').classList.toggle('flex', !isProp);
+
+  $('tabProp').className = isProp
+    ? 'rounded-lg bg-white py-1.5 text-xs font-extrabold text-blue-700 shadow-sm'
+    : 'rounded-lg py-1.5 text-xs font-bold text-slate-600 hover:text-slate-900';
+  $('tabDuct').className = !isProp
+    ? 'rounded-lg bg-white py-1.5 text-xs font-extrabold text-blue-700 shadow-sm'
+    : 'rounded-lg py-1.5 text-xs font-bold text-slate-600 hover:text-slate-900';
+  updateAll();
+}
+
+$('tabProp').addEventListener('click', () => switchWorkspace('prop'));
+$('tabDuct').addEventListener('click', () => switchWorkspace('duct'));
+
+// --- Pratetap Industri ---
+function applyPreset(key) {
+  const pr = PRESETS[key];
+  if (!pr) return;
+  const v = pr.values;
+  const d = pr.duct;
+
+  $('presetTitle').textContent = pr.title;
+  $('presetCat').textContent = pr.category;
+  $('presetNote').textContent = pr.note;
+
+  document.querySelectorAll('.preset-btn').forEach((btn) => {
+    const active = btn.dataset.preset === key;
+    btn.className = active
+      ? 'preset-btn rounded-lg border border-blue-500 bg-blue-600 px-2 py-1.5 text-[11px] font-bold text-white shadow-sm' + (btn.dataset.preset === 'quiet5136' ? ' col-span-2' : '')
+      : 'preset-btn rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-bold text-slate-700 hover:border-blue-400 hover:bg-blue-50' + (btn.dataset.preset === 'quiet5136' ? ' col-span-2' : '');
+  });
+
+  $('inpDiam').value = v.diameterIn;
+  $('inpPitch').value = v.pitchIn;
+  $('inpBlades').value = v.blades;
+  $('selRotDir').value = v.rotationDir;
+  $('selAirfoil').value = v.airfoilType;
+  $('selPlanform').value = v.planform;
+  $('inpChordScale').value = v.chordScale;
+  $('inpWashout').value = v.washoutDeg;
+  $('inpSweep').value = v.sweepAmp;
+  $('inpThickRoot').value = v.thickRoot;
+  $('inpThickTip').value = v.thickTip;
+  $('inpTEMin').value = v.teMin;
+  $('inpHubDiam').value = v.hubDiam;
+  $('inpHubHeight').value = v.hubHeight;
+  $('inpShaftBore').value = v.shaftBore;
+  $('inpRPM').value = v.rpm;
+  $('inpVinf').value = v.flightSpeed;
+  $('inpAlt').value = v.altitudeM;
+  $('inpMass').value = v.droneMassG;
+  $('selRotors').value = v.rotorCount;
+  $('selCells').value = v.batteryCells;
+  $('inpMah').value = v.batteryMah;
+
+  $('chkEnableDuct').checked = d.enableDuct;
+  $('inpDuctGap').value = d.tipClearance;
+  $('inpDuctH').value = d.ductHeight;
+  $('inpDuctWall').value = d.wallThick;
+  $('chkInletLip').checked = d.inletLip;
+  $('inpStruts').value = d.strutCount;
+  $('inpStrutW').value = d.strutWidth;
+  $('inpStrutH').value = d.strutHeight;
+  $('inpMountDiam').value = d.motorMountDiam;
+  $('chkCfdDomain').checked = d.showCfdDomain;
+
+  updateAll();
+  viewer.setCameraView('iso', (v.diameterIn * 25.4) / 2);
+}
+
+document.querySelectorAll('.preset-btn').forEach((btn) => {
+  btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+});
+
+document.querySelectorAll('.view-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const rMm = (Number($('inpDiam').value) * 25.4) / 2;
+    viewer.setCameraView(btn.dataset.view, rMm);
+  });
+});
+
+$('chkSectionCut').addEventListener('change', (e) => {
+  viewer.setSectionCut(e.target.checked);
+});
+
+// --- Eksport Fail & Web Worker STEP ---
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function getBaseName(prefix) {
+  const code = lastMetrics ? lastMetrics.m.propCode.replace(/[^a-zA-Z0-9-]/g, '_') : 'Prop';
+  return `${prefix}_${code}`;
+}
+
+let cadWorker = null;
+function setStepBusy(busy, msg = '') {
+  ['btnStepBlade', 'btnStepProp', 'btnStepCFD', 'btnStepDuct'].forEach((id) => {
+    $(id).disabled = busy;
+  });
+  $('cadStatus').textContent = msg;
+  $('cadStatus').classList.toggle('hidden', !msg || activeWorkspace !== 'prop');
+  $('ductCadStatus').textContent = msg;
+  $('ductCadStatus').classList.toggle('hidden', !msg || activeWorkspace !== 'duct');
+}
+
+function requestSTEP(mode, prefix) {
+  if (!cadWorker) {
+    cadWorker = new Worker(new URL('./cad.worker.js', import.meta.url), { type: 'module' });
+  }
+  const { p, d } = readState();
+  const baseName = getBaseName(prefix);
+  setStepBusy(true, 'Memulakan enjin OpenCascade...');
+
+  cadWorker.onmessage = (e) => {
+    const { type, message, buffer } = e.data;
+    if (type === 'progress') setStepBusy(true, message);
+    else if (type === 'done') {
+      downloadBlob(new Blob([buffer], { type: 'application/step' }), `${baseName}.step`);
+      setStepBusy(false);
+    } else if (type === 'error') {
+      alert('Ralat menjana STEP: ' + message);
+      setStepBusy(false);
+    }
+  };
+  cadWorker.postMessage({ mode, params: p, ductParams: d });
+}
+
+$('btnStepBlade').addEventListener('click', () => requestSTEP('blade', 'Bilah'));
+$('btnStepProp').addEventListener('click', () => requestSTEP('propeller', 'Propeller'));
+$('btnStepCFD').addEventListener('click', () => requestSTEP('cfd_assembly', 'CFD_MultiBody'));
+$('btnStepDuct').addEventListener('click', () => requestSTEP('duct', 'PropGuard_Duct'));
+
+$('btnStlBlade').addEventListener('click', () => {
+  viewer.singleBladeGroup.updateMatrixWorld(true);
+  const bin = new STLExporter().parse(viewer.singleBladeGroup, { binary: true });
+  downloadBlob(new Blob([bin], { type: 'model/stl' }), `${getBaseName('Bilah')}.stl`);
+});
+$('btnStlProp').addEventListener('click', () => {
+  viewer.propGroup.updateMatrixWorld(true);
+  const bin = new STLExporter().parse(viewer.propGroup, { binary: true });
+  downloadBlob(new Blob([bin], { type: 'model/stl' }), `${getBaseName('Propeller')}.stl`);
+});
+$('btnObjProp').addEventListener('click', () => {
+  viewer.propGroup.updateMatrixWorld(true);
+  const txt = new OBJExporter().parse(viewer.propGroup);
+  downloadBlob(new Blob([txt], { type: 'text/plain' }), `${getBaseName('Propeller')}.obj`);
+});
+$('btnStlDuct').addEventListener('click', () => {
+  viewer.ductGroup.updateMatrixWorld(true);
+  const bin = new STLExporter().parse(viewer.ductGroup, { binary: true });
+  downloadBlob(new Blob([bin], { type: 'model/stl' }), `${getBaseName('PropGuard_Duct')}.stl`);
+});
+
+$('btnReportHTML').addEventListener('click', () => {
+  if (lastMetrics) downloadHTMLReport(lastMetrics.p, lastMetrics.d, lastMetrics.m);
+});
+
+$('btnParamModal').addEventListener('click', () => {
+  if (!lastMetrics) return;
+  $('paramContent').textContent = buildReportText(lastMetrics.p, lastMetrics.d, lastMetrics.m);
+  $('paramModal').classList.remove('hidden');
+  $('paramModal').classList.add('flex');
+});
+$('btnCloseModal').addEventListener('click', () => {
+  $('paramModal').classList.add('hidden');
+  $('paramModal').classList.remove('flex');
+});
+$('btnCopyParam').addEventListener('click', () => {
+  navigator.clipboard.writeText($('paramContent').textContent);
+  $('btnCopyParam').textContent = 'Disalin!';
+  setTimeout(() => ($('btnCopyParam').textContent = 'Salin Teks'), 1500);
+});
+$('btnDownloadParam').addEventListener('click', () => {
+  downloadBlob(new Blob([$('paramContent').textContent], { type: 'text/plain;charset=utf-8' }), `${getBaseName('Prop')}_Params.txt`);
+});
+
+// Event Listeners
+let debounceTimer;
+function scheduleUpdate() {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(updateAll, 25);
+}
+document.querySelectorAll('input, select').forEach((el) => {
+  if (el.id !== 'chkSectionCut' && el.id !== 'chkSpin') {
+    el.addEventListener('input', scheduleUpdate);
+    el.addEventListener('change', scheduleUpdate);
+  }
+});
+
+// Loop Animasi
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if ($('chkSpin').checked && lastMetrics) {
+    const dir = lastMetrics.p.rotationDir === 'CW' ? -1 : 1;
+    viewer.propGroup.rotation.z += dir * lastMetrics.m.omega * dt * 0.008;
+  }
+  viewer.controls.update();
+  viewer.renderer.render(viewer.scene, viewer.camera);
+}
+
+applyPreset('fpv5045');
+animate();

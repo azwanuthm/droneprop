@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ms" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panduan Kejuruteraan: Reka Bentuk Propeller Dron (BEMT &amp; CFD)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '$', right: '$', display: false}
+      ],
+      throwOnError: false
+    });"></script>
+  <style>
+    body { margin: 0; font-family: Inter, system-ui, sans-serif; background: #f8fafc; color: #1e293b; line-height: 1.68; }
+    .wrap { max-width: 900px; margin: 0 auto; padding: 36px 24px 72px; }
+    .hero { background: linear-gradient(135deg, #0f172a, #1d4ed8); color: #fff; border-radius: 16px; padding: 28px 32px; margin-bottom: 32px; }
+    .hero h1 { margin: 0 0 8px; font-size: 26px; }
+    .hero p { margin: 0; color: #dbeafe; font-size: 14.5px; }
+    h2 { font-size: 20px; color: #0f172a; border-bottom: 2px solid #e2e8f0; padding-bottom: 6px; margin-top: 36px; }
+    .eq { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 18px; margin: 14px 0; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 10px; overflow: hidden; margin: 14px 0; font-size: 13.5px; }
+    th { background: #0f172a; color: #fff; padding: 10px 12px; text-align: left; }
+    td { padding: 10px 12px; border-top: 1px solid #e2e8f0; }
+    .note { background: #eff6ff; border-left: 4px solid #2563eb; padding: 14px 16px; border-radius: 8px; margin: 16px 0; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <h1>Panduan Teknikal: Reka Bentuk Propeller Dron (UAV) &amp; Prop Guard</h1>
+      <p>Rujukan teori Blade Element Momentum Theory (BEMT), Faktor Kehilangan Prandtl, Tatanama Industri, dan Pengesahan CFD untuk pelajar kejuruteraan.</p>
+    </div>
+
+    <h2>1. Tatanama Industri Propeller</h2>
+    <p>Propeller dron komersial dinamakan menggunakan kod 4 digit seperti <strong><code>5045-3B (CCW)</code></strong>:</p>
+    <ul>
+      <li><strong>50 (5.0 inci):</strong> Diameter luar propeller ($D = 127.0	ext{ mm}$).</li>
+      <li><strong>45 (4.5 inci):</strong> <em>Geometric Pitch</em> ($H$) — jarak teori ke hadapan bagi satu putaran penuh dalam medium pepejal.</li>
+      <li><strong>3B / CCW:</strong> Bilangan bilah ($B = 3$) dan arah putaran lawan jam (<em>Counter-Clockwise</em>).</li>
+    </ul>
+
+    <div class="eq">
+      $$eta(r) = rctan\!\left(rac{	ext{Pitch}}{2\pi r}ight) - \Deltaeta_{	ext{washout}}(r)$$
+    </div>
+
+    <h2>2. Enjin Matematik BEMT (20 Segmen + Prandtl Loss)</h2>
+    <p>Berbeza dengan kipas berselubung (kipas PC), propeller dron beroperasi sebagai <em>open rotor</em>. Semasa <em>hover</em> ($V_\infty = 0$), udara disedut ke bawah dengan halaju aruhan $v_i(r)$ yang dicari melalui keseimbangan antara teori momentum anulus dan daya aerodinamik elemen bilah:</p>
+
+    <div class="eq">
+      $$dT_{	ext{BE}} = rac{1}{2}ho W^2 B c igl(C_L\cos\phi - C_D\sin\phiigr)\,dr = dT_{	ext{Mom}} = 4\pi r ho (V_\infty + v_i) v_i F\,dr$$
+    </div>
+
+    <p>Faktor kehilangan hujung &amp; pangkal <strong>Prandtl ($F = F_{	ext{tip}} \cdot F_{	ext{root}}$)</strong> mengambil kira kebocoran tekanan akibat pusaran hujung bilah (<em>tip vortex</em>):</p>
+    <div class="eq">
+      $$F_{	ext{tip}} = rac{2}{\pi}rccos\!\left(\exp\!\left[-rac{B}{2}rac{R - r}{r\sin\phi}ight]ight)$$
+    </div>
+
+    <h2>3. Metrik Utama &amp; Had Fizikal Industri</h2>
+    <table>
+      <tr><th>Metrik</th><th>Formula</th><th>Sasaran Praktikal</th></tr>
+      <tr><td>Kecekapan Tujahan</td><td>$	ext{gf/W} = T_{	ext{gf}} / P_{	ext{elec}}$</td><td>4–7 gf/W (FPV 5"), 9–14 gf/W (Long-Range 7"–10")</td></tr>
+      <tr><td>Figure of Merit ($FM$)</td><td>$FM = \dfrac{T^{3/2}}{P_{	ext{shaft}}\sqrt{2ho A}}$</td><td>0.55 – 0.78 semasa <em>hover</em></td></tr>
+      <tr><td>Tip Mach Number ($M_{	ext{tip}}$)</td><td>$M_{	ext{tip}} = \omega R / c_{	ext{sound}}$</td><td>Kekalkan $&lt; 0.65$ untuk elak seretan gelombang &amp; hingar melampau</td></tr>
+      <tr><td>Thrust-to-Weight (TWR)</td><td>$	ext{TWR} = (N_{	ext{rotor}} \cdot T_{	ext{gf}}) / m_{	ext{dron}}$</td><td>$\ge 2.0:1$ (Cruiser/Mapping), $\ge 5.0:1$ (FPV Freestyle)</td></tr>
+    </table>
+
+    <h2>4. Peranan Prop Guard / Cinewhoop Duct</h2>
+    <p>Memasang <em>duct</em> dengan kelegaan hujung rapat ($\delta_{	ext{tip}} pprox 1.0 - 2.0	ext{ mm}$) dan <em>inlet lip</em> melengkung melemahkan pusaran hujung bilah serta menjana sedikit daya sedutan tambahan pada bibir <em>duct</em>. Gunakan butang <strong>STEP: Multi-Body CFD</strong> untuk mengeksport Propeller, Rotating Domain, dan Duct secara serentak ke SolidWorks Flow Simulation atau ANSYS.</p>
+
+    <div class="note">
+      <strong>Nota Pengesahan Makmal:</strong> Perbezaan sekitar 5%–15% antara ramalan 1D BEMT dan keputusan CFD 3D (atau ujian <em>thrust stand</em>) adalah normal disebabkan kesan interaksi pusaran 3D, aliran silang pada topang <em>duct</em>, dan kekasaran permukaan cetakan 3D.
+    </div>
+  </div>
+</body>
+</html>

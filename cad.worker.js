@@ -1,4 +1,5 @@
 // Web Worker Enjin CAD (.STEP Multi-Body & NURBS) berasaskan OpenCascade / Replicad
+// Hab (Hub) & setiap Bilah dieksport sebagai Solid Bodies berasingan (makeCompound)
 import opencascade from 'replicad-opencascadejs/src/replicad_single.js';
 import opencascadeWasm from 'replicad-opencascadejs/src/replicad_single.wasm?url';
 import {
@@ -82,7 +83,8 @@ function buildBladeSolid(oc, p) {
   return solid;
 }
 
-function buildPropellerSolid(oc, p) {
+// Memulangkan [hub, bilah_1, bilah_2, ...] sebagai jasad berasingan (Multi-Body)
+function buildPropellerBodies(oc, p) {
   const { rHub } = getRadii(p);
   const blade = buildBladeSolid(oc, p);
   let hub = makeCylinder(rHub, p.hubHeight, [0, 0, -p.hubHeight / 2], [0, 0, 1]);
@@ -92,13 +94,13 @@ function buildPropellerSolid(oc, p) {
     hub = hub.cut(bore);
   }
 
-  let prop = hub;
+  const bodies = [hub];
   for (let i = 0; i < p.blades; i++) {
     const deg = (i * 360) / p.blades;
     const rotated = i === 0 ? blade : blade.clone().rotate(deg, [0, 0, 0], [0, 0, 1]);
-    prop = prop.fuse(rotated);
+    bodies.push(rotated);
   }
-  return prop;
+  return bodies;
 }
 
 function buildDuctSolid(p, d) {
@@ -106,13 +108,11 @@ function buildDuctSolid(p, d) {
   const rInner = rTip + d.tipClearance;
   const halfH = d.ductHeight / 2;
 
-  // Dinding Duct melalui revolve profil 2D pada satah XZ mengelilingi paksi-Z
   const profPts = getDuctWallProfile2D(rInner, d.wallThick, d.ductHeight, d.inletLip);
   let pen = draw(profPts[0]);
   for (let i = 1; i < profPts.length; i++) pen = pen.lineTo(profPts[i]);
   let duct = pen.close().sketchOnPlane('XZ').revolve([0, 0, 1]);
 
-  // Tapak pemasangan motor di bawah (-Z)
   const zBase = -halfH;
   const rMount = d.motorMountDiam / 2;
   let mount = makeCylinder(rMount, d.strutHeight, [0, 0, zBase], [0, 0, 1]);
@@ -120,7 +120,6 @@ function buildDuctSolid(p, d) {
   mount = mount.cut(makeCylinder(holeR, d.strutHeight + 4, [0, 0, zBase - 2], [0, 0, 1]));
   duct = duct.fuse(mount);
 
-  // Topang jejari
   const rStart = rMount * 0.78;
   const rEnd = rInner + d.wallThick * 0.55;
   const halfW = d.strutWidth / 2;
@@ -153,20 +152,20 @@ self.onmessage = async (e) => {
       self.postMessage({ type: 'progress', message: 'Menjana permukaan NURBS 1 bilah...' });
       finalShape = buildBladeSolid(oc, p);
     } else if (mode === 'propeller') {
-      self.postMessage({ type: 'progress', message: 'Membina propeller & hab penuh...' });
-      finalShape = buildPropellerSolid(oc, p);
+      self.postMessage({ type: 'progress', message: 'Membina Multi-Body Propeller (Hab + Bilah berasingan)...' });
+      finalShape = makeCompound(buildPropellerBodies(oc, p));
     } else if (mode === 'duct') {
       self.postMessage({ type: 'progress', message: 'Membina pepejal Prop Guard / Duct...' });
       finalShape = buildDuctSolid(p, d);
     } else if (mode === 'cfd_assembly') {
-      self.postMessage({ type: 'progress', message: 'Membina Multi-Body CFD (Prop + Rotating Domain)...' });
-      const prop = buildPropellerSolid(oc, p);
+      self.postMessage({ type: 'progress', message: 'Membina Multi-Body CFD (Hab + Bilah + Rotating Domain)...' });
+      const propBodies = buildPropellerBodies(oc, p);
       const { rTip } = getRadii(p);
       const rDom = rTip + Math.min(d.tipClearance * 0.55, 2.5);
       const hDom = Math.max(p.hubHeight * 2.2, d.ductHeight * 0.72);
       const rotDomain = makeCylinder(rDom, hDom, [0, 0, -hDom / 2], [0, 0, 1]);
 
-      const bodies = [prop, rotDomain];
+      const bodies = [...propBodies, rotDomain];
       if (d.enableDuct) {
         self.postMessage({ type: 'progress', message: 'Menambah Prop Guard Duct ke Multi-Body...' });
         bodies.push(buildDuctSolid(p, d));

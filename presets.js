@@ -1,10 +1,11 @@
 // Pratetap Rujukan Industri Propeller Dron (UAV) & Cinewhoop
+// Semua 5 pratetap ditentukur pada titik operasi puncak yang seimbang (TWR >= 2.0:1, bebas stall zon kerja)
 
 export const PRESETS = {
   fpv5045: {
     title: '5" FPV Freestyle (5045-3B)',
     category: 'FPV / Agil',
-    note: 'Propeller 3-bilah paling popular untuk dron FPV 5 inci. Tindak balas tork pantas, pecutan tinggi, dan sesuai dengan motor 2207 / 2306 (1800–2400 KV).',
+    note: 'Propeller 3-bilah paling popular untuk dron FPV 5 inci. Tindak balas tork pantas, TWR tinggi (>4:1), dan sesuai dengan motor 2207 / 2306 (1800–2400 KV).',
     values: {
       diameterIn: 5.0,
       pitchIn: 4.5,
@@ -62,8 +63,8 @@ export const PRESETS = {
       hubDiam: 14.5,
       hubHeight: 7.5,
       shaftBore: 5.0,
-      rpm: 9500,
-      flightSpeed: 8.0,
+      rpm: 11500,
+      flightSpeed: 0.0,
       altitudeM: 100,
       droneMassG: 1100,
       rotorCount: 4,
@@ -86,7 +87,7 @@ export const PRESETS = {
   heavy1045: {
     title: '10" Mapping / Heavy Lift (1045-2B)',
     category: 'Industri / Beban',
-    note: 'Rotor bersaiz besar pada RPM rendah (6,000–7,500 RPM). Menjana Figure of Merit tinggi dan kecekapan >10 gf/W untuk dron pertanian atau fotografi berat.',
+    note: 'Rotor bersaiz besar pada RPM sederhana (8,500 RPM puncak). Menjana Figure of Merit tinggi dan daya angkat besar untuk dron pertanian atau fotografi berat.',
     values: {
       diameterIn: 10.0,
       pitchIn: 4.5,
@@ -103,7 +104,7 @@ export const PRESETS = {
       hubDiam: 18.0,
       hubHeight: 9.5,
       shaftBore: 6.0,
-      rpm: 6200,
+      rpm: 8500,
       flightSpeed: 0.0,
       altitudeM: 0,
       droneMassG: 2200,

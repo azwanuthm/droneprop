@@ -336,7 +336,7 @@ export function solveBEMT(rawP, rawD = null) {
 
     totalThrustN += Math.max(0, res.dT_be);
     totalTorqueNm += Math.max(0, res.dQ_be);
-    if (res.stalled && u > 0.2) stalledCount++;
+    if (res.stalled && u > 0.35) stalledCount++;
 
     stations.push({
       u,
@@ -436,15 +436,18 @@ export function solveBEMT(rawP, rawD = null) {
   }
 
   if (stalledCount >= 5) {
-    diagnostics.push({ level: 'error', text: `Stall meluas (${stalledCount}/${nSeg} segmen): Pitch terlalu tinggi untuk kelajuan terbang ini. Kurangkan Pitch atau naikkan V_inf.` });
-  } else if (stalledCount >= 2) {
-    diagnostics.push({ level: 'warn', text: `Stall separa di pangkal bilah (${stalledCount} segmen): Biasa bagi pitch agresif semasa hover.` });
+    diagnostics.push({ level: 'error', text: `Stall meluas di zon kerja utama (${stalledCount}/13 segmen luar, u > 0.35): Pitch terlalu curam bagi kelajuan ini. Kurangkan Pitch atau naikkan V_inf.` });
+  } else if (stalledCount >= 3) {
+    diagnostics.push({ level: 'warn', text: `Stall separa di zon tengah bilah (${stalledCount}/13 segmen luar): Kecekapan mula merosot; pertimbangkan pengurangan Pitch atau tambah Washout.` });
   }
 
   if (twr < 1.2) {
-    diagnostics.push({ level: 'error', text: `TWR terlalu rendah (${twr.toFixed(2)}:1): Dron tidak cukup daya untuk berlepas dengan selamat (sasaran ≥ 2.0:1).` });
+    const vNote = vInf > 0.5
+      ? ` (Nota: V∞=${vInf.toFixed(1)} m/s mengurangkan sudut serangan & tujahan; naikkan RPM atau uji pada V∞=0 untuk semakan hover).`
+      : ' (sasaran selamat ≥ 2.0:1).';
+    diagnostics.push({ level: 'error', text: `TWR terlalu rendah (${twr.toFixed(2)}:1): Dron tidak cukup daya tujahan pada titik operasi ini${vNote}` });
   } else if (twr < 1.8) {
-    diagnostics.push({ level: 'warn', text: `TWR sederhana (${twr.toFixed(2)}:1): Cukup untuk hover tenang, tetapi margin kawalan angin terhad.` });
+    diagnostics.push({ level: 'warn', text: `TWR sederhana (${twr.toFixed(2)}:1): Cukup untuk hover tenang, tetapi margin kawalan angin terhad (sasaran ≥ 2.0:1).` });
   }
 
   if (p.teMin < 0.4) {

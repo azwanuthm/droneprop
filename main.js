@@ -149,6 +149,7 @@ function updateAll() {
   twrEl.className = m.twr >= 2.0 ? 'font-bold text-emerald-400' : (m.twr >= 1.4 ? 'font-bold text-amber-300' : 'font-bold text-rose-400');
 
   $('outCurrent').textContent = `${m.currentPerMotorA.toFixed(1)} A / motor`;
+  $('lblFlightTime').textContent = m.isHoverMode ? 'Anggaran Hover' : 'Masa Terbang (Semasa)';
   $('outFlightTime').textContent = `${m.estHoverMin.toFixed(1)} min`;
 
   // Bina semula 3D
@@ -305,6 +306,10 @@ function requestSTEP(mode, prefix) {
       alert('Ralat menjana STEP: ' + message);
       setStepBusy(false);
     }
+  };
+  cadWorker.onerror = (err) => {
+    alert('Ralat Web Worker / OpenCascade WASM: ' + (err?.message || 'Gagal memuatkan enjin CAD. Sila muat semula halaman.'));
+    setStepBusy(false);
   };
   cadWorker.postMessage({ mode, params: p, ductParams: d });
 }

@@ -38,41 +38,41 @@
     <h2>1. Tatanama Industri Propeller</h2>
     <p>Propeller dron komersial dinamakan menggunakan kod 4 digit seperti <strong><code>5045-3B (CCW)</code></strong>:</p>
     <ul>
-      <li><strong>50 (5.0 inci):</strong> Diameter luar propeller ($D = 127.0	ext{ mm}$).</li>
-      <li><strong>45 (4.5 inci):</strong> <em>Geometric Pitch</em> ($H$) — jarak teori ke hadapan bagi satu putaran penuh dalam medium pepejal.</li>
+      <li><strong>50 (5.0 inci):</strong> Diameter luar propeller ($D = 127.0\text{ mm}$).</li>
+      <li><strong>45 (4.5 inci):</strong> <em>Geometric Pitch</em> ($H$) &mdash; jarak teori ke hadapan bagi satu putaran penuh dalam medium pepejal.</li>
       <li><strong>3B / CCW:</strong> Bilangan bilah ($B = 3$) dan arah putaran lawan jam (<em>Counter-Clockwise</em>).</li>
     </ul>
 
     <div class="eq">
-      $$eta(r) = rctan\!\left(rac{	ext{Pitch}}{2\pi r}ight) - \Deltaeta_{	ext{washout}}(r)$$
+      $$\beta(r) = \arctan\!\left(\frac{\text{Pitch}}{2\pi r}\right) - \Delta\beta_{\text{washout}}(r)$$
     </div>
 
     <h2>2. Enjin Matematik BEMT (20 Segmen + Prandtl Loss)</h2>
     <p>Berbeza dengan kipas berselubung (kipas PC), propeller dron beroperasi sebagai <em>open rotor</em>. Semasa <em>hover</em> ($V_\infty = 0$), udara disedut ke bawah dengan halaju aruhan $v_i(r)$ yang dicari melalui keseimbangan antara teori momentum anulus dan daya aerodinamik elemen bilah:</p>
 
     <div class="eq">
-      $$dT_{	ext{BE}} = rac{1}{2}ho W^2 B c igl(C_L\cos\phi - C_D\sin\phiigr)\,dr = dT_{	ext{Mom}} = 4\pi r ho (V_\infty + v_i) v_i F\,dr$$
+      $$dT_{\text{BE}} = \frac{1}{2}\rho W^2 B c \bigl(C_L\cos\phi - C_D\sin\phi\bigr)\,dr = dT_{\text{Mom}} = 4\pi r \rho (V_\infty + v_i) v_i F\,dr$$
     </div>
 
-    <p>Faktor kehilangan hujung &amp; pangkal <strong>Prandtl ($F = F_{	ext{tip}} \cdot F_{	ext{root}}$)</strong> mengambil kira kebocoran tekanan akibat pusaran hujung bilah (<em>tip vortex</em>):</p>
+    <p>Faktor kehilangan hujung &amp; pangkal <strong>Prandtl ($F = F_{\text{tip}} \cdot F_{\text{root}}$)</strong> mengambil kira kebocoran tekanan akibat pusaran hujung bilah (<em>tip vortex</em>):</p>
     <div class="eq">
-      $$F_{	ext{tip}} = rac{2}{\pi}rccos\!\left(\exp\!\left[-rac{B}{2}rac{R - r}{r\sin\phi}ight]ight)$$
+      $$F_{\text{tip}} = \frac{2}{\pi}\arccos\!\left(\exp\!\left[-\frac{B}{2}\frac{R - r}{r\sin\phi}\right]\right)$$
     </div>
 
     <h2>3. Metrik Utama &amp; Had Fizikal Industri</h2>
     <table>
       <tr><th>Metrik</th><th>Formula</th><th>Sasaran Praktikal</th></tr>
-      <tr><td>Kecekapan Tujahan</td><td>$	ext{gf/W} = T_{	ext{gf}} / P_{	ext{elec}}$</td><td>4–7 gf/W (FPV 5"), 9–14 gf/W (Long-Range 7"–10")</td></tr>
-      <tr><td>Figure of Merit ($FM$)</td><td>$FM = \dfrac{T^{3/2}}{P_{	ext{shaft}}\sqrt{2ho A}}$</td><td>0.55 – 0.78 semasa <em>hover</em></td></tr>
-      <tr><td>Tip Mach Number ($M_{	ext{tip}}$)</td><td>$M_{	ext{tip}} = \omega R / c_{	ext{sound}}$</td><td>Kekalkan $&lt; 0.65$ untuk elak seretan gelombang &amp; hingar melampau</td></tr>
-      <tr><td>Thrust-to-Weight (TWR)</td><td>$	ext{TWR} = (N_{	ext{rotor}} \cdot T_{	ext{gf}}) / m_{	ext{dron}}$</td><td>$\ge 2.0:1$ (Cruiser/Mapping), $\ge 5.0:1$ (FPV Freestyle)</td></tr>
+      <tr><td>Kecekapan Tujahan</td><td>$\text{gf/W} = T_{\text{gf}} / P_{\text{elec}}$</td><td>4&ndash;7 gf/W (FPV 5"), 9&ndash;14 gf/W (Long-Range 7"&ndash;10")</td></tr>
+      <tr><td>Figure of Merit ($FM$)</td><td>$FM = \dfrac{T^{3/2}}{P_{\text{shaft}}\sqrt{2\rho A}}$</td><td>0.55 &ndash; 0.78 semasa <em>hover</em></td></tr>
+      <tr><td>Tip Mach Number ($M_{\text{tip}}$)</td><td>$M_{\text{tip}} = \omega R / c_{\text{sound}}$</td><td>Kekalkan $&lt; 0.65$ untuk elak seretan gelombang &amp; hingar melampau</td></tr>
+      <tr><td>Thrust-to-Weight (TWR)</td><td>$\text{TWR} = (N_{\text{rotor}} \cdot T_{\text{gf}}) / m_{\text{dron}}$</td><td>$\ge 2.0:1$ (Cruiser/Mapping), $\ge 5.0:1$ (FPV Freestyle)</td></tr>
     </table>
 
     <h2>4. Peranan Prop Guard / Cinewhoop Duct</h2>
-    <p>Memasang <em>duct</em> dengan kelegaan hujung rapat ($\delta_{	ext{tip}} pprox 1.0 - 2.0	ext{ mm}$) dan <em>inlet lip</em> melengkung melemahkan pusaran hujung bilah serta menjana sedikit daya sedutan tambahan pada bibir <em>duct</em>. Gunakan butang <strong>STEP: Multi-Body CFD</strong> untuk mengeksport Propeller, Rotating Domain, dan Duct secara serentak ke SolidWorks Flow Simulation atau ANSYS.</p>
+    <p>Memasang <em>duct</em> dengan kelegaan hujung rapat ($\delta_{\text{tip}} \approx 1.0 - 2.0\text{ mm}$) dan <em>inlet lip</em> melengkung melemahkan pusaran hujung bilah serta menjana sedikit daya sedutan tambahan pada bibir <em>duct</em>. Gunakan butang <strong>STEP: Multi-Body CFD</strong> untuk mengeksport Propeller, Rotating Domain, dan Duct secara serentak ke SolidWorks Flow Simulation atau ANSYS.</p>
 
     <div class="note">
-      <strong>Nota Pengesahan Makmal:</strong> Perbezaan sekitar 5%–15% antara ramalan 1D BEMT dan keputusan CFD 3D (atau ujian <em>thrust stand</em>) adalah normal disebabkan kesan interaksi pusaran 3D, aliran silang pada topang <em>duct</em>, dan kekasaran permukaan cetakan 3D.
+      <strong>Nota Pengesahan Makmal:</strong> Perbezaan sekitar 5%&ndash;15% antara ramalan 1D BEMT dan keputusan CFD 3D (atau ujian <em>thrust stand</em>) adalah normal disebabkan kesan interaksi pusaran 3D, aliran silang pada topang <em>duct</em>, dan kekasaran permukaan cetakan 3D.
     </div>
   </div>
 </body>

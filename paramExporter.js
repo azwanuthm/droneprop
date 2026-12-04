@@ -497,7 +497,7 @@ export function buildHTMLReport(p, d, m) {
     <div class="kpi-card"><div class="k-lbl">Tujahan (1 Prop)</div><div class="k-val">${m.thrustGf.toFixed(0)} gf</div></div>
     <div class="kpi-card"><div class="k-lbl">Kecekapan</div><div class="k-val">${m.effGfPerW.toFixed(2)} gf/W</div></div>
     <div class="kpi-card"><div class="k-lbl">TWR Dron</div><div class="k-val">${m.twr.toFixed(2)}:1</div></div>
-    <div class="kpi-card"><div class="k-lbl">Anggaran Hover</div><div class="k-val">${m.estHoverMin.toFixed(1)} min</div></div>
+    <div class="kpi-card"><div class="k-lbl">${m.isHoverMode ? 'Anggaran Hover' : 'Masa Terbang'}</div><div class="k-val">${m.estHoverMin.toFixed(1)} min</div></div>
     <div class="kpi-card"><div class="k-lbl">Status</div><div class="k-val" style="font-size:11.5px;">${statusShort}</div></div>
   </div>
 
@@ -556,9 +556,13 @@ export function buildHTMLReport(p, d, m) {
     </tr>
     ${full20RowsHTML}
     <tr class="row-sum">
-      <td colspan="9" style="text-align:right;">JUMLAH INTEGRASI 20 SEGMEN (Δr = ${(drM * 1000).toFixed(2)} mm/segmen):</td>
-      <td colspan="2">T = ${sumDT.toFixed(2)} N | Q = ${sumDQ.toFixed(4)} N·m</td>
+      <td colspan="9" style="text-align:right;">JUMLAH INTEGRASI 20 SEGMEN BILAH (Δr = ${(drM * 1000).toFixed(2)} mm/segmen):</td>
+      <td colspan="2">T<sub>bilah</sub> = ${sumDT.toFixed(2)} N | Q = ${sumDQ.toFixed(4)} N·m</td>
     </tr>
+    ${m.ductLipThrustN > 0.001 ? `<tr class="row-peak">
+      <td colspan="9" style="text-align:right;">+ BONUS SEDUTAN INLET LIP DUCT (Prop Guard):</td>
+      <td colspan="2">+${m.ductLipThrustN.toFixed(2)} N &nbsp;→&nbsp; <strong>Jumlah T = ${m.totalThrustN.toFixed(2)} N</strong></td>
+    </tr>` : ''}
   </table>
 
   <!-- BAHAGIAN 5: PENGIRAAN LANGKAH DEMI LANGKAH & GERAK HATI JURUTERA -->
@@ -580,7 +584,7 @@ export function buildHTMLReport(p, d, m) {
       J = <span class="mono">${m.advanceRatioJ.toFixed(3)}</span> &nbsp;|&nbsp;
       TWR = <span class="mono">${m.twr.toFixed(2)}:1</span> &nbsp;|&nbsp;
       Arus = <span class="mono">${m.currentPerMotorA.toFixed(1)} A/motor</span> &nbsp;|&nbsp;
-      Hover (80% DoD, ${usableWh} Wh) = <span class="mono">${m.estHoverMin.toFixed(1)} min</span></p>
+      ${m.isHoverMode ? 'Hover' : 'Masa Terbang'} (80% DoD, ${usableWh} Wh) = <span class="mono">${m.estHoverMin.toFixed(1)} min</span></p>
   </div>
 
   <h3>Penanda Aras Industri (Sanity Check Gauges)</h3>

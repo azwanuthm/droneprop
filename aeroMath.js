@@ -361,10 +361,13 @@ export function solveBEMT(rawP, rawD = null) {
     });
   }
 
-  // Sedikit pembetulan tujahan tambahan daripada lip sedutan Duct (shrouded rotor)
+  // Simpan tujahan bilah tulen & bonus sedutan Inlet Lip Duct secara berasingan
+  const bladeThrustN = totalThrustN;
+  let ductLipThrustN = 0;
   if (isDucted && d.inletLip) {
     const lipBonus = Math.max(0.03, 0.14 * Math.max(0, 1 - 15 * ductGapRatio));
-    totalThrustN *= (1 + lipBonus);
+    ductLipThrustN = bladeThrustN * lipBonus;
+    totalThrustN = bladeThrustN + ductLipThrustN;
   }
 
   const thrustGf = (totalThrustN / G_ACCEL) * 1000;
@@ -413,12 +416,13 @@ export function solveBEMT(rawP, rawD = null) {
   const currentPerMotorA = packVoltage > 0 ? elecPowerW / packVoltage : 0;
   const totalCurrentA = currentPerMotorA * rotorCount;
 
-  // Anggaran kuasa hover (menggunakan skala P ∝ T^1.5 untuk mencari masa terbang hover)
+  // Anggaran masa terbang: Mod Hover (V_inf <= 0.2 m/s, skala P ∝ T^1.5) vs Mod Terbang Maju (kuasa titik operasi semasa)
+  const isHoverMode = vInf <= 0.2;
   const hoverThrustPerRotorGf = (p.droneMassG || 650) / rotorCount;
   const hoverThrottleRatio = thrustGf > 1 ? Math.pow(hoverThrustPerRotorGf / thrustGf, 0.5) : 1.5;
-  const hoverPowerTotalW = thrustGf > 1
-    ? (elecPowerW * rotorCount) * Math.pow(hoverThrustPerRotorGf / thrustGf, 1.5)
-    : 0;
+  const hoverPowerTotalW = isHoverMode
+    ? (thrustGf > 1 ? (elecPowerW * rotorCount) * Math.pow(hoverThrustPerRotorGf / thrustGf, 1.5) : 0)
+    : (elecPowerW * rotorCount);
   const usableWh = packVoltage * ((p.batteryMah || 1300) / 1000) * 0.80; // 80% DoD LiPo
   const estHoverMin = hoverPowerTotalW > 1 ? (usableWh / hoverPowerTotalW) * 60 : 0;
 
@@ -467,7 +471,7 @@ export function solveBEMT(rawP, rawD = null) {
     rHub, rTip, span, diameterMm, discArea,
     rho, speedOfSound,
     omega, uTip, tipMach,
-    totalThrustN, thrustGf, totalDroneThrustGf,
+    bladeThrustN, ductLipThrustN, totalThrustN, thrustGf, totalDroneThrustGf, isHoverMode,
     totalTorqueNm, shaftPowerW, elecPowerW,
     effGfPerW, figureOfMerit, propEff,
     advanceRatioJ, ct, cp, discLoadingNm2,

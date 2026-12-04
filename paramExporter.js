@@ -140,8 +140,8 @@ function buildBladeSchematicSVG(p, m) {
 
 // Graf 1: Taburan Beban Sepanjang Bilah (dT/dr, dQ/dr & Prandtl F vs r/R)
 function buildSpanLoadSVG(m) {
-  const W = 820, H = 235;
-  const padL = 54, padR = 54, padT = 30, padB = 38;
+  const W = 820, H = 252;
+  const padL = 54, padR = 54, padT = 46, padB = 38;
   const pW = W - padL - padR, pH = H - padT - padB;
 
   const st = m.stations;
@@ -177,13 +177,18 @@ function buildSpanLoadSVG(m) {
   }).join('');
 
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="background:#fff;border:1px solid #cbd5e1;border-radius:8px;">
+    <!-- Jalur Label 3 Zon Fizik (Di Atas Kawasan Plot supaya Tidak Bertindih dengan Lengkung) -->
+    <rect x="${xOf(0).toFixed(1)}" y="${padT - 18}" width="${(xOf(0.35) - xOf(0)).toFixed(1)}" height="16" rx="3" fill="#e2e8f0"/>
+    <rect x="${xOf(0.60).toFixed(1)}" y="${padT - 18}" width="${(xOf(0.85) - xOf(0.60)).toFixed(1)}" height="16" rx="3" fill="#d1fae5"/>
+    <rect x="${xOf(0.90).toFixed(1)}" y="${padT - 18}" width="${(xOf(1.0) - xOf(0.90)).toFixed(1)}" height="16" rx="3" fill="#fee2e2"/>
+    <text x="${xOf(0.175).toFixed(1)}" y="${padT - 7}" text-anchor="middle" font-size="8.8" font-weight="700" fill="#475569">Zon Pangkal (Struktur)</text>
+    <text x="${xOf(0.725).toFixed(1)}" y="${padT - 7}" text-anchor="middle" font-size="8.8" font-weight="700" fill="#065f46">Zon Kerja Utama (60–85%)</text>
+    <text x="${xOf(0.95).toFixed(1)}" y="${padT - 7}" text-anchor="middle" font-size="8.8" font-weight="700" fill="#991b1b">Tip Loss</text>
+
     <!-- Teduhan 3 Zon Fizik -->
     <rect x="${xOf(0).toFixed(1)}" y="${padT}" width="${(xOf(0.35) - xOf(0)).toFixed(1)}" height="${pH}" fill="#f1f5f9"/>
     <rect x="${xOf(0.60).toFixed(1)}" y="${padT}" width="${(xOf(0.85) - xOf(0.60)).toFixed(1)}" height="${pH}" fill="#ecfdf5"/>
     <rect x="${xOf(0.90).toFixed(1)}" y="${padT}" width="${(xOf(1.0) - xOf(0.90)).toFixed(1)}" height="${pH}" fill="#fef2f2"/>
-    <text x="${xOf(0.18).toFixed(1)}" y="${padT + 13}" text-anchor="middle" font-size="9" font-weight="700" fill="#64748b">Zon Pangkal (Struktur)</text>
-    <text x="${xOf(0.725).toFixed(1)}" y="${padT + 13}" text-anchor="middle" font-size="9" font-weight="700" fill="#047857">Zon Kerja Utama (60–85%)</text>
-    <text x="${xOf(0.95).toFixed(1)}" y="${padT + 13}" text-anchor="middle" font-size="9" font-weight="700" fill="#b91c1c">Tip Loss</text>
 
     ${xGrid}${yTicks}
     <path d="${areaDT}" fill="#3b82f6" fill-opacity="0.14"/>
@@ -191,9 +196,10 @@ function buildSpanLoadSVG(m) {
     <path d="${pathDQ}" fill="none" stroke="#7c3aed" stroke-width="1.6" stroke-dasharray="5,3"/>
     <path d="${pathF}" fill="none" stroke="#059669" stroke-width="2" stroke-dasharray="3,2"/>
 
-    <!-- Penanda Puncak -->
+    <!-- Penanda Puncak dengan Kotak Latar Putih Bersih -->
     <circle cx="${xOf(peak.rOverR).toFixed(1)}" cy="${yDT(peak.dTdr).toFixed(1)}" r="4.5" fill="#1d4ed8" stroke="#fff" stroke-width="1.5"/>
-    <text x="${xOf(peak.rOverR).toFixed(1)}" y="${(yDT(peak.dTdr) - 8).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1d4ed8">Puncak: ${peak.dTdr.toFixed(1)} N/m @ ${Math.round(peak.rOverR * 100)}%R</text>
+    <rect x="${(xOf(peak.rOverR) - 76).toFixed(1)}" y="${(yDT(peak.dTdr) + 8).toFixed(1)}" width="152" height="16" rx="4" fill="#ffffff" fill-opacity="0.92" stroke="#bfdbfe" stroke-width="1"/>
+    <text x="${xOf(peak.rOverR).toFixed(1)}" y="${(yDT(peak.dTdr) + 19).toFixed(1)}" text-anchor="middle" font-size="9.2" font-weight="700" fill="#1d4ed8">Puncak: ${peak.dTdr.toFixed(1)} N/m @ ${Math.round(peak.rOverR * 100)}%R</text>
 
     <!-- Label Paksi & Legenda -->
     <text x="${padL + pW / 2}" y="${H - 6}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#334155">Kedudukan Jejari Bilah (r/R)</text>
@@ -239,7 +245,8 @@ function buildAnglesSVG(p, m) {
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="background:#fff;border:1px solid #cbd5e1;border-radius:8px;">
     ${xGrid}${yTicks}
     <line x1="${padL}" y1="${yStall.toFixed(1)}" x2="${padL + pW}" y2="${yStall.toFixed(1)}" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="6,4"/>
-    <text x="${padL + pW - 4}" y="${(yStall - 4).toFixed(1)}" text-anchor="end" font-size="9.5" font-weight="700" fill="#dc2626">Had Stall Aerofoil (α_stall ≈ ${af.alphaStallDeg}°)</text>
+    <rect x="${(padL + 6).toFixed(1)}" y="${(yStall + 4).toFixed(1)}" width="178" height="15" rx="3" fill="#ffffff" fill-opacity="0.90" stroke="#fecaca" stroke-width="0.8"/>
+    <text x="${(padL + 12).toFixed(1)}" y="${(yStall + 14.5).toFixed(1)}" text-anchor="start" font-size="9.2" font-weight="700" fill="#dc2626">Had Stall Aerofoil (α_stall ≈ ${af.alphaStallDeg}°)</text>
 
     <path d="${pathBeta}" fill="none" stroke="#0f172a" stroke-width="2.2"/>
     <path d="${pathPhi}" fill="none" stroke="#0284c7" stroke-width="2" stroke-dasharray="4,3"/>
@@ -587,6 +594,26 @@ export function buildHTMLReport(p, d, m) {
       ${m.isHoverMode ? 'Hover' : 'Masa Terbang'} (80% DoD, ${usableWh} Wh) = <span class="mono">${m.estHoverMin.toFixed(1)} min</span></p>
   </div>
 
+  <h3>Jadual Penukaran Dwi-Konvensyen (Propeller UIUC vs. Rotorcraft NASA / Leishman)</h3>
+  <p>Supaya pelajar tidak keliru apabila membandingkan laporan ini dengan pangkalan data terowong angin UIUC atau buku teks helikopter (Leishman / NASA):</p>
+  <table>
+    <tr><th>Kuantiti Fizikal</th><th>Konvensyen Propeller / UIUC (Digunakan Webapp)</th><th>Konvensyen Rotorcraft / NASA</th><th>Hubungan Penukaran Tepat</th></tr>
+    <tr><td>Nisbah Aliran</td><td><strong>J = ${m.advanceRatioJ.toFixed(3)}</strong> (V<sub>∞</sub> / nD)</td><td><strong>λ<sub>c</sub> = ${m.lambdaC.toFixed(4)}</strong> (V<sub>∞</sub> / ΩR)</td><td>λ<sub>c</sub> = J / π</td></tr>
+    <tr><td>Pekali Tujahan</td><td><strong>C<sub>T,prop</sub> = ${m.ct.toFixed(4)}</strong> (T / ρn²D⁴)</td><td><strong>C<sub>T,rotor</sub> = ${m.ctRotor.toFixed(5)}</strong> (T / ρA(ΩR)²)</td><td>C<sub>T,rotor</sub> = (4/π³) · C<sub>T,prop</sub></td></tr>
+    <tr><td>Pekali Kuasa</td><td><strong>C<sub>P,prop</sub> = ${m.cp.toFixed(4)}</strong> (P / ρn³D⁵)</td><td><strong>C<sub>P,rotor</sub> = ${m.cpRotor.toFixed(5)}</strong> (P / ρA(ΩR)³)</td><td>C<sub>P,rotor</sub> = (4/π⁴) · C<sub>P,prop</sub></td></tr>
+    <tr><td>Pekali Tork</td><td><strong>C<sub>Q,prop</sub> = ${m.cq.toFixed(4)}</strong> (Q / ρn²D⁵)</td><td><strong>C<sub>Q,rotor</sub> = ${m.cqRotor.toFixed(5)}</strong> (Q / ρA(ΩR)²R)</td><td>C<sub>P,prop</sub> = 2π·C<sub>Q,prop</sub> | C<sub>P,rotor</sub> = C<sub>Q,rotor</sub></td></tr>
+  </table>
+
+  <h3>Semakan Struktur, Bahan (${m.materialShort}) &amp; Imbangan Dinamik ISO 21940-11</h3>
+  <table>
+    <tr><th>Parameter Struktur &amp; Imbangan</th><th>Nilai Dikira</th><th>Nota Kejuruteraan &amp; Keselamatan Makmal</th></tr>
+    <tr><td>Bahan &amp; Kondisi Persekitaran</td><td><strong>${m.materialName}</strong></td><td>${m.isTropical ? 'Mod Iklim Tropika / Lembap (&gt;80% RH) aktif — penurunan kekuatan/kekakuan Nylon diambil kira.' : 'Mod 23°C / 50% RH piawai.'}</td></tr>
+    <tr><td>Kekuatan &amp; Modulus Efektif</td><td><strong>${m.effStrengthMpa.toFixed(1)} MPa</strong> | ${m.effModulusGpa.toFixed(2)} GPa</td><td>Kekuatan reka bentuk selepas <em>derating</em> kelembapan.</td></tr>
+    <tr><td>Tegasan Emparan Pangkal (σ<sub>cf</sub>)</td><td><strong>${m.rootCentrifugalStressMpa.toFixed(2)} MPa</strong></td><td>Formula konservatif: σ<sub>cf</sub> = ½ ρ<sub>m</sub> V<sub>tip</sub>² [1 − (r<sub>hub</sub>/R)²].</td></tr>
+    <tr><td>Faktor Keselamatan Statik (SF)</td><td><strong>SF = ${m.structuralSF.toFixed(1)}</strong> (Had Min: ${m.minSF.toFixed(1)})</td><td>${m.structuralSF >= m.minSF ? '<span class="tag-ok">SELAMAT</span> Melepasi had minimum kelas bahan.' : '<span class="tag-warn">KRITIKAL</span> Di bawah had keselamatan; tukar bahan atau turunkan RPM.'}</td></tr>
+    <tr><td>Had Imbangan ISO 21940-11 (G 6.3)</td><td><strong>≤ ${m.isoG63_tipMg.toFixed(2)} mg</strong> di hujung bilah</td><td>Anggaran jisim: ${m.estMassG.toFixed(1)} g (U<sub>per</sub> = ${m.isoG63_uPerGmm.toFixed(3)} g·mm). Gred G 2.5 (gimbal/LIDAR): ≤ ${m.isoG25_tipMg.toFixed(2)} mg.</td></tr>
+  </table>
+
   <h3>Penanda Aras Industri (Sanity Check Gauges)</h3>
   <div class="gauge-grid">${gaugesHTML}</div>
 
@@ -608,7 +635,7 @@ export function buildHTMLReport(p, d, m) {
     <ul>
       <li><strong>Aliran 1D/Kuasi-3D Mantap:</strong> Mengabaikan aliran jejari (<em>spanwise cross-flow</em>), gangguan lengan dron (<em>arm blockage</em>), dan kesan tanah (<em>ground effect</em>).</li>
       <li><strong>Polar Aerofoil Semi-Empirikal:</strong> Menggunakan model analitikal <em>Low-Re</em> + peralihan pasca-<em>stall</em> Viterna (anggaran ralat lazim ±5–12% bagi tujahan dan ±10–20% bagi tork berbanding terowong angin penuh UIUC/XFOIL).</li>
-      <li><strong>Kecekapan Sistem Kuasa &amp; Struktur:</strong> Mengandaikan η<sub>motor+ESC</sub> = 80%, kapasiti guna LiPo 80% DoD, dan tidak merangkumi analisis tegasan emparan/lenturan (FEA).</li>
+      <li><strong>Kebolehmampatan &amp; Struktur:</strong> Penskalaan Prandtl–Glauert (<em>C<sub>L</sub> / √(1−M²)</em>) diaktifkan secara automatik apabila M &gt; 0.30 (sah sehingga M &lt; 0.72). Semakan struktur merangkumi tegasan emparan pangkal (<em>σ<sub>cf</sub></em>) dan imbangan ISO 21940-11, namun analisis lenturan aeroelastik penuh (FEA) masih perlu dijalankan untuk bilah besar.</li>
     </ul>
   </div>
 

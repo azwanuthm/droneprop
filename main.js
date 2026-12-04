@@ -40,7 +40,9 @@ function readState() {
     droneMassG: Number($('inpMass').value),
     rotorCount: Number($('selRotors').value),
     batteryCells: Number($('selCells').value),
-    batteryMah: Number($('inpMah').value)
+    batteryMah: Number($('inpMah').value),
+    materialType: $('selMaterial').value,
+    tropicalClimate: $('chkTropical').checked
   };
 
   const rawD = {
@@ -151,6 +153,11 @@ function updateAll() {
   $('outCurrent').textContent = `${m.currentPerMotorA.toFixed(1)} A / motor`;
   $('lblFlightTime').textContent = m.isHoverMode ? 'Anggaran Hover' : 'Masa Terbang (Semasa)';
   $('outFlightTime').textContent = `${m.estHoverMin.toFixed(1)} min`;
+
+  const sfEl = $('outStructSF');
+  sfEl.textContent = `${m.rootCentrifugalStressMpa.toFixed(1)} MPa (SF ${m.structuralSF.toFixed(1)})`;
+  sfEl.className = m.structuralSF >= m.minSF ? 'font-bold text-emerald-400' : 'font-bold text-rose-400';
+  $('outIsoBal').textContent = `≤ ${m.isoG63_tipMg.toFixed(2)} mg (${m.estMassG.toFixed(1)}g)`;
 
   // Bina semula 3D
   const isDuctWs = activeWorkspace === 'duct';

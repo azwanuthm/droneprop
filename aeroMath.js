@@ -5,6 +5,81 @@
 const G_ACCEL = 9.80665;
 const MU_AIR = 1.849e-5; // Pa·s
 
+
+// Pangkalan Data Bahan Propeller Industri (Dry vs Conditioned 23°C/50%RH + Tropika >80%RH)
+export const MATERIALS_DB = {
+  pc: {
+    name: 'Polycarbonate (PC - Makrolon 2405)',
+    shortName: 'Polycarbonate (PC)',
+    densityKgM3: 1200,
+    strengthDryMpa: 65.0,
+    strengthCondMpa: 65.0,
+    modulusDryGpa: 2.35,
+    modulusCondGpa: 2.35,
+    moistureSensitive: false,
+    tropicalFactor: 1.0,
+    minSF: 2.5,
+    isAM: false,
+    note: 'Tahan hentaman tinggi (>50% pemanjangan), pilihan utama FPV 3"–7".'
+  },
+  pa6_gf30: {
+    name: 'PA6-GF30 (30% Glass-Fiber Nylon 6)',
+    shortName: 'PA6-GF30 (Nylon)',
+    densityKgM3: 1360,
+    strengthDryMpa: 185.0,
+    strengthCondMpa: 115.0,
+    modulusDryGpa: 9.0,
+    modulusCondGpa: 5.87,
+    moistureSensitive: true,
+    tropicalFactor: 0.85,
+    minSF: 2.5,
+    isAM: false,
+    note: 'Kuat & ekonomik (6"–14"), tetapi menyerap lembapan (kehilangan ~35% kekakuan dalam iklim lembap).'
+  },
+  pa612_cf30: {
+    name: 'PA612-CF30 (30% Carbon-Fiber Nylon)',
+    shortName: 'PA612-CF30',
+    densityKgM3: 1310,
+    strengthDryMpa: 210.0,
+    strengthCondMpa: 189.0,
+    modulusDryGpa: 13.8,
+    modulusCondGpa: 11.73,
+    moistureSensitive: true,
+    tropicalFactor: 0.92,
+    minSF: 3.0,
+    isAM: false,
+    note: 'Kestabilan dimensi & pitch jauh lebih baik daripada PA6 dalam iklim lembap (8"–20").'
+  },
+  cfrp: {
+    name: 'CFRP Prepreg (Toray T300 Woven/UD)',
+    shortName: 'CFRP (Karbon)',
+    densityKgM3: 1550,
+    strengthDryMpa: 600.0,
+    strengthCondMpa: 600.0,
+    modulusDryGpa: 60.0,
+    modulusCondGpa: 60.0,
+    moistureSensitive: false,
+    tropicalFactor: 1.0,
+    minSF: 3.0,
+    isAM: false,
+    note: 'Nisbah kekakuan-berat tertinggi untuk UAV 10"–30", tetapi rapuh (BVID) jika terhentak.'
+  },
+  sla_tough: {
+    name: 'Resin SLA (Engineering Tough 3D Print)',
+    shortName: 'Resin SLA (3D Print)',
+    densityKgM3: 1180,
+    strengthDryMpa: 45.0,
+    strengthCondMpa: 45.0,
+    modulusDryGpa: 2.1,
+    modulusCondGpa: 2.1,
+    moistureSensitive: false,
+    tropicalFactor: 1.0,
+    minSF: 5.0,
+    isAM: true,
+    note: 'Untuk prototaip makmal / terowong angin sahaja. Wajib ujian spin-rig tertutup ≥1.5× RPM.'
+  }
+};
+
 export const AIRFOIL_DB = {
   clarkY: {
     name: 'Clark Y (Standard UAV)',
@@ -302,7 +377,14 @@ export function solveBEMT(rawP, rawD = null) {
 
       const alphaDeg = betaDeg - (phi * 180) / Math.PI;
       const Re = (rho * W * c) / MU_AIR;
-      const { cl, cd, stalled } = evalAirfoilPolar(alphaDeg, Re, p.airfoilType);
+      const localMach = W / speedOfSound;
+      let { cl, cd, stalled } = evalAirfoilPolar(alphaDeg, Re, p.airfoilType);
+      // Pembetulan Kebolehmampatan Subsonik Prandtl-Glauert (aktif apabila M > 0.30)
+      if (localMach > 0.30) {
+        const mEff = Math.min(0.72, localMach);
+        const pgFactor = 1 / Math.sqrt(1 - mEff * mEff);
+        cl *= pgFactor;
+      }
 
       const q = 0.5 * rho * W * W;
       const dT_be = p.blades * q * c * (cl * cosPhi - cd * sinPhi) * dr;
@@ -396,7 +478,51 @@ export function solveBEMT(rawP, rawD = null) {
   const cp = (nRevPerSec > 0 && D > 0)
     ? shaftPowerW / (rho * Math.pow(nRevPerSec, 3) * Math.pow(D, 5))
     : 0;
+  const cq = cp / (2 * Math.PI);
+
+  // Penukaran Dwi-Konvensyen Tepat: Propeller (UIUC) -> Rotorcraft (NASA / Leishman)
+  const lambdaC = advanceRatioJ / Math.PI;
+  const ctRotor = (4 / Math.pow(Math.PI, 3)) * ct;
+  const cpRotor = (4 / Math.pow(Math.PI, 4)) * cp;
+  const cqRotor = cpRotor; // Identiti tepat dalam konvensyen rotorcraft
   const discLoadingNm2 = discArea > 0 ? totalThrustN / discArea : 0;
+
+  // --- Modul Semakan Struktur, Bahan (Iklim Tropika) & Imbangan ISO 21940-11 ---
+  const matKey = p.materialType || 'pc';
+  const mat = MATERIALS_DB[matKey] || MATERIALS_DB.pc;
+  const isTropical = p.tropicalClimate !== false; // Lalai aktif (Malaysia >80% RH)
+
+  // Kekuatan & modulus efektif (mengambil kira kelembapan 50% RH & penurunan tambahan tropika)
+  const effStrengthMpa = mat.moistureSensitive
+    ? mat.strengthCondMpa * (isTropical ? mat.tropicalFactor : 1.0)
+    : mat.strengthCondMpa;
+  const effModulusGpa = mat.moistureSensitive
+    ? mat.modulusCondGpa * (isTropical ? mat.tropicalFactor : 1.0)
+    : mat.modulusCondGpa;
+
+  // Tegasan Emparan Pangkal Konservatif: sigma_cf = 0.5 * rho_m * V_tip^2 * (1 - (r_hub/R)^2)
+  const rootCentrifugalStressMpa = (0.5 * mat.densityKgM3 * uTip * uTip * (1 - Math.pow(Rh / R, 2))) / 1e6;
+  const structuralSF = rootCentrifugalStressMpa > 0.01 ? effStrengthMpa / rootCentrifugalStressMpa : 99;
+
+  // Anggaran jisim propeller (kg) daripada isipadu hab + bilah
+  const hubVolM3 = Math.PI * (Rh * Rh - Math.pow((p.shaftBore || 5) / 2000, 2)) * ((p.hubHeight || 7) / 1000);
+  let bladeVolM3 = 0;
+  for (let i = 0; i < stations.length; i++) {
+    const s = stations[i];
+    const tFrac = (p.thickRoot + (p.thickTip - p.thickRoot) * s.u) / 100;
+    const cM = s.chordMm / 1000;
+    // Luas keratan aerofoil ≈ 0.68 * c * t_max
+    bladeVolM3 += 0.68 * cM * (tFrac * cM) * dr;
+  }
+  const estMassKg = Math.max(0.001, (hubVolM3 + p.blades * bladeVolM3) * mat.densityKgM3);
+  const estMassG = estMassKg * 1000;
+
+  // Had Imbangan Dinamik ISO 21940-11:2016 (Grade G 6.3 & G 2.5)
+  const isoG63_ePerUm = omega > 1 ? (1000 * 6.3) / omega : 0; // µm atau g·mm/kg
+  const isoG63_uPerGmm = isoG63_ePerUm * estMassKg; // g·mm
+  const isoG63_tipMg = rTip > 1 ? (isoG63_uPerGmm / rTip) * 1000 : 0; // mg di hujung bilah
+  const isoG25_tipMg = isoG63_tipMg * (2.5 / 6.3);
+  const prandtlGlauertActive = tipMach > 0.30;
 
   // Aeroakustik UAV (BPF & Anggaran SPL dBA @ 1m)
   const bpfHz = (p.blades * p.rpm) / 60;
@@ -433,10 +559,17 @@ export function solveBEMT(rawP, rawD = null) {
 
   // Enjin Diagnostik Kejuruteraan
   const diagnostics = [];
-  if (tipMach > 0.70) {
-    diagnostics.push({ level: 'error', text: `Tip Mach kritikal (M=${tipMach.toFixed(2)} > 0.70): Seretan gelombang melonjak & bunyi sangat nyaring. Turunkan RPM atau diameter.` });
-  } else if (tipMach > 0.60) {
-    diagnostics.push({ level: 'warn', text: `Tip Mach tinggi (M=${tipMach.toFixed(2)}): Mendekati had kebolehmampatan, kecekapan mula merosot.` });
+  if (tipMach > 0.80) {
+    diagnostics.push({ level: 'error', text: `Tip Mach transonik kritikal (M=${tipMach.toFixed(2)} > 0.80): Prandtl-Glauert tidak lagi sah; seretan gelombang & bunyi melampau. Turunkan RPM segera.` });
+  } else if (tipMach > 0.65) {
+    diagnostics.push({ level: 'warn', text: `Tip Mach tinggi (M=${tipMach.toFixed(2)} > 0.65): Mendekati had seretan gelombang & lonjakan hingar tonal.` });
+  }
+
+  if (structuralSF < mat.minSF) {
+    diagnostics.push({ level: 'error', text: `Faktor Keselamatan Struktur rendah (SF=${structuralSF.toFixed(1)} < ${mat.minSF} bagi ${mat.shortName}): Tegasan emparan ${rootCentrifugalStressMpa.toFixed(1)} MPa. Tukar bahan lebih kuat atau turunkan RPM.` });
+  }
+  if (mat.isAM) {
+    diagnostics.push({ level: 'warn', text: `Bahan Cetakan 3D (${mat.shortName}): Wajib jalankan ujian spin-rig tertutup ≥1.5× RPM & imbangan ISO G 6.3 (≤${isoG63_tipMg.toFixed(2)} mg di tip) sebelum operasi.` });
   }
 
   if (stalledCount >= 5) {
@@ -474,7 +607,11 @@ export function solveBEMT(rawP, rawD = null) {
     bladeThrustN, ductLipThrustN, totalThrustN, thrustGf, totalDroneThrustGf, isHoverMode,
     totalTorqueNm, shaftPowerW, elecPowerW,
     effGfPerW, figureOfMerit, propEff,
-    advanceRatioJ, ct, cp, discLoadingNm2,
+    advanceRatioJ, ct, cp, cq, lambdaC, ctRotor, cpRotor, cqRotor, discLoadingNm2,
+    prandtlGlauertActive,
+    materialName: mat.name, materialShort: mat.shortName, isTropical,
+    effStrengthMpa, effModulusGpa, rootCentrifugalStressMpa, structuralSF, minSF: mat.minSF,
+    estMassG, isoG63_tipMg, isoG25_tipMg, isoG63_uPerGmm,
     bpfHz, splDba,
     twr, packVoltage, currentPerMotorA, totalCurrentA,
     hoverThrottleRatio, estHoverMin,

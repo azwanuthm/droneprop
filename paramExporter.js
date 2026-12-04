@@ -26,7 +26,9 @@ Jenis Eksport : ${exportType}
    - Diameter × Pitch     : ${p.diameterIn.toFixed(1)}" × ${p.pitchIn.toFixed(1)}"  (${m.diameterMm.toFixed(1)} mm)
    - Bilangan Bilah / Arah: ${p.blades} Bilah  (${p.rotationDir})
    - Profil Aerofoil      : ${afName}
-   - Planform / Skala Kord: ${p.planform} (${p.chordScale.toFixed(2)}x)
+   - Planform / Skala Kord: ${p.planform} (${p.chordScale.toFixed(2)}x) | Tip Taper: ${(p.tipTaper || 1.0).toFixed(2)}x
+   - Sweep / Rake         : ${p.sweepAmp.toFixed(1)} mm (${(m.tipSweepDeg || 0).toFixed(1)}°) | Rake: ${(p.rakeDeg || 0).toFixed(1)}°
+   - Bahan / Imbangan ISO : ${m.materialShort} (SF ${m.structuralSF.toFixed(1)}) | ISO G6.3 ≤ ${m.isoG63_tipMg.toFixed(2)} mg
    - Sudut Pintalan (r→t) : ${m.rootPitch.toFixed(1)}° -> ${m.tipPitch.toFixed(1)}° (Washout: ${p.washoutDeg}°)
    - Ketebalan (Root→Tip) : ${p.thickRoot}% -> ${p.thickTip}%  (TE Min: ${p.teMin} mm)
    - Hab & Lubang Aci     : Ø${p.hubDiam} mm × H${p.hubHeight} mm  (Bore: ${p.shaftBore} mm)
@@ -126,7 +128,7 @@ function buildBladeSchematicSVG(p, m) {
   }).join('');
 
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;">
-    <text x="235" y="22" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Pandangan Atas Bilah (Planform: ${p.planform})</text>
+    <text x="235" y="22" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Pandangan Atas (${p.planform} | Sweep ${p.sweepAmp.toFixed(1)}mm | Rake ${(p.rakeDeg || 0).toFixed(1)}° | Taper ${(p.tipTaper || 1.0).toFixed(2)}×)</text>
     <line x1="${xStart}" y1="${yMid}" x2="${xEnd + 10}" y2="${yMid}" stroke="#cbd5e1" stroke-dasharray="4,4"/>
     <circle cx="${xStart}" cy="${yMid}" r="${hubRpx.toFixed(1)}" fill="#cbd5e1" stroke="#475569" stroke-width="1.5"/>
     <circle cx="${xStart}" cy="${yMid}" r="${Math.max(3, (p.shaftBore / 2) * scaleX).toFixed(1)}" fill="#fff" stroke="#475569"/>
@@ -361,6 +363,86 @@ function buildWhatIfRows(p, d, m) {
   }).join('');
 }
 
+
+// Penjana Ringkasan Niat Reka Bentuk (Design Intent Summary) secara automatik
+function buildDesignIntentHTML(p, d, m) {
+  const pdRatio = p.pitchIn / Math.max(1, p.diameterIn);
+  let missionText = '';
+  if (d.enableDuct) {
+    missionText = `Cinewhoop / Terbang Dalaman Selamat (Duct Aktif, Tip Gap ${d.tipClearance} mm) — mengutamakan keselamatan pelanggaran & tujahan statik padat.`;
+  } else if (p.diameterIn <= 5.5 && (p.blades >= 3 || pdRatio >= 0.75)) {
+    missionText = `FPV Freestyle / Perlumbaan Tangkas (${p.diameterIn.toFixed(1)}", ${p.blades} Bilah, P/D = ${pdRatio.toFixed(2)}) — mengutamakan pecutan tork pantas & TWR tinggi berbanding masa terbang maksimum.`;
+  } else if (p.diameterIn >= 7.0 && pdRatio <= 0.65) {
+    missionText = `Cruiser / UAV Jarak Jauh & Pemetaan (${p.diameterIn.toFixed(1)}", ${p.blades} Bilah, P/D = ${pdRatio.toFixed(2)}) — mengutamakan beban cakera rendah & kecekapan tinggi (gf/W).`;
+  } else {
+    missionText = `UAV Serbaguna (${p.diameterIn.toFixed(1)}" × ${p.pitchIn.toFixed(1)}", ${p.blades} Bilah, P/D = ${pdRatio.toFixed(2)}) — keseimbangan antara daya angkat statik dan kelajuan maju.`;
+  }
+
+  const sweepTxt = p.sweepAmp >= 4
+    ? `Sapuan hujung <strong>${p.sweepAmp.toFixed(1)} mm (~${(m.tipSweepDeg || 0).toFixed(1)}°)</strong> menyelerakkan fasa akustik untuk melemahkan bunyi tonal & menurunkan Mach normal efektif.`
+    : `Sapuan minimum (<strong>${p.sweepAmp.toFixed(1)} mm</strong>) mengekalkan paksi elastik yang lurus bagi mengelak pulasan aeroelastik pada bahan fleksibel.`;
+
+  const rakeTxt = Math.abs(p.rakeDeg || 0) >= 1.5
+    ? `Kecondongan <strong>Rake ${(p.rakeDeg || 0) > 0 ? '+' : ''}${(p.rakeDeg || 0).toFixed(1)}°</strong> memberi kesan <em>centrifugal bending relief</em> (daya emparan membantu mengimbangi lenturan tujahan di pangkal).`
+    : `Rake neutral (<strong>${(p.rakeDeg || 0).toFixed(1)}°</strong>) memudahkan fabrikasi acuan/cetakan 3D dan analisis asas.`;
+
+  const taperTxt = (p.tipTaper || 1.0) < 0.90
+    ? `Kuncupan hujung tirus (<strong>${(p.tipTaper || 1.0).toFixed(2)}×</strong>) mendekati profil <em>Minimum-Induced-Loss</em> untuk mengurangkan pusaran hujung.`
+    : ((p.tipTaper || 1.0) > 1.08
+      ? `Hujung lebar gaya <em>Bullnose</em> (<strong>${(p.tipTaper || 1.0).toFixed(2)}×</strong>) memaksimumkan tujahan pada diameter terhad dengan kos arus lebih tinggi.`
+      : `Kuncupan hujung seimbang (<strong>${(p.tipTaper || 1.0).toFixed(2)}×</strong>) bersama Washout <strong>${p.washoutDeg.toFixed(1)}°</strong> mengawal sudut serangan di hujung bilah.`);
+
+  const structTxt = `Bahan <strong>${m.materialName}</strong> (${m.isTropical ? 'Mod Iklim Tropika >80% RH' : 'Mod 50% RH'}) menghasilkan Faktor Keselamatan <strong>SF = ${m.structuralSF.toFixed(1)}</strong> dengan had imbangan ISO G 6.3 <strong>≤ ${m.isoG63_tipMg.toFixed(2)} mg</strong> di hujung bilah.`;
+
+  return `<div class="intent-box">
+    <h3>Profil Niat Reka Bentuk Anda (Design Intent Summary)</h3>
+    <ul>
+      <li><strong>Misi Penerbangan:</strong> ${missionText}</li>
+      <li><strong>Strategi Aerodinamik &amp; Akustik:</strong> ${sweepTxt} ${taperTxt}</li>
+      <li><strong>Strategi Struktur &amp; Bahan:</strong> ${rakeTxt} ${structTxt}</li>
+      <li><strong>Kesediaan Makmal &amp; CFD:</strong> Eksport <em>STEP Multi-Body</em> memisahkan Hab dan setiap Bilah (TE min ${p.teMin} mm) supaya mudah diubah suai dalam SolidWorks/ANSYS.</li>
+    </ul>
+  </div>`;
+}
+
+// Penjana Audit Niat Reka Bentuk vs. Realiti Fizik (Kad Hijau/Merah Dinamik)
+function buildDesignIntentAuditHTML(p, d, m) {
+  const cards = [];
+  const pdRatio = p.pitchIn / Math.max(1, p.diameterIn);
+
+  // 1. Audit P/D & Hover Stall
+  if (p.flightSpeed <= 0.5 && pdRatio > 0.85) {
+    cards.push(`<div class="card-bad"><h4>⚠ Nisbah Pitch/Diameter Agresif (P/D = ${pdRatio.toFixed(2)}) Semasa Hover</h4><p>Pitch tinggi pada kelajuan statik (V<sub>∞</sub> = 0) menyebabkan zon pangkal bilah mengalami <em>stall</em> lebih luas dan menarik arus motor tinggi. Sesuai untuk kelajuan maju pantas, bukan <em>hover</em> lama.</p></div>`);
+  } else {
+    cards.push(`<div class="card-good"><h4>✓ Padanan Pitch/Diameter Seimbang (P/D = ${pdRatio.toFixed(2)})</h4><p>Sudut pintalan selari dengan mod operasi semasa (α<sub>75%</sub> = ${m.alpha75.toFixed(1)}°), membolehkan zon kerja utama (60%–85%R) beroperasi dalam aliran lancar.</p></div>`);
+  }
+
+  // 2. Audit TWR & Misi Dron
+  if (m.twr < 2.0) {
+    cards.push(`<div class="card-bad"><h4>⚠ Margin Tujahan Terlalu Rendah (TWR = ${m.twr.toFixed(2)}:1)</h4><p>Dron memerlukan TWR ≥ 2.0:1 untuk kawalan stabil apabila ditempuh angin lintang. Naikkan diameter, RPM, atau kurangkan berat dron (AUW).</p></div>`);
+  } else {
+    cards.push(`<div class="card-good"><h4>✓ Kuasa Angkat &amp; Margin Kawalan Sihat (TWR = ${m.twr.toFixed(2)}:1)</h4><p>Jumlah tujahan ${m.totalDroneThrustGf.toFixed(0)} gf berbanding berat ${p.droneMassG} g memberi margin pemulihan kawalan yang selamat.</p></div>`);
+  }
+
+  // 3. Audit Geometri Lanjutan (Sweep / Tip Mach / Material)
+  if (m.tipMach > 0.65) {
+    cards.push(`<div class="card-bad"><h4>⚠ Hujung Bilah Mendekati Rejim Transonik (M<sub>tip</sub> = ${m.tipMach.toFixed(3)})</h4><p>Seretan gelombang dan bunyi tonal meningkat mendadak melebihi M = 0.65. Pertimbangkan menurunkan RPM, membesarkan diameter, atau menambah <em>Sweep</em> hujung.</p></div>`);
+  } else if (p.sweepAmp >= 4.0) {
+    cards.push(`<div class="card-good"><h4>✓ Strategi Akustik &amp; Mach Aktif (Sweep ${p.sweepAmp.toFixed(1)} mm, M<sub>tip</sub> = ${m.tipMach.toFixed(3)})</h4><p>Sapuan hujung (~${(m.tipSweepDeg || 0).toFixed(1)}°) melemahkan bunyi tonal BPF dan mengekalkan aliran subsonik selesa di bawah had M = 0.65.</p></div>`);
+  } else {
+    cards.push(`<div class="card-good"><h4>✓ Rejim Aliran Subsonik Selamat (M<sub>tip</sub> = ${m.tipMach.toFixed(3)})</h4><p>Kelajuan hujung (${m.uTip.toFixed(1)} m/s) jauh di bawah had kebolehmampatan kritikal (0.65), mengelakkan kerugian seretan gelombang.</p></div>`);
+  }
+
+  // 4. Audit Bahan, Kelembapan Tropika & Struktur
+  if (m.structuralSF < m.minSF) {
+    cards.push(`<div class="card-bad"><h4>⚠ Faktor Keselamatan Struktur Tidak Mencukupi (SF = ${m.structuralSF.toFixed(1)} &lt; ${m.minSF})</h4><p>Tegasan emparan pangkal (${m.rootCentrifugalStressMpa.toFixed(1)} MPa) melebihi had selamat bagi ${m.materialShort}. Naik taraf ke PA612-CF30/CFRP atau turunkan RPM.</p></div>`);
+  } else {
+    cards.push(`<div class="card-good"><h4>✓ Integriti Struktur &amp; Bahan Terjamin (SF = ${m.structuralSF.toFixed(1)})</h4><p>${m.materialShort} ${m.isTropical ? '(dengan <em>derating</em> kelembapan tropika >80% RH)' : ''} mampu menampung tegasan emparan ${m.rootCentrifugalStressMpa.toFixed(1)} MPa dengan margin selamat.</p></div>`);
+  }
+
+  return `<div class="grid-2">${cards.join('')}</div>`;
+}
+
 export function buildHTMLReport(p, d, m) {
   const timestamp = new Date().toLocaleString('ms-MY');
   const afName = (AIRFOIL_DB[p.airfoilType] || AIRFOIL_DB.clarkY).name;
@@ -470,6 +552,19 @@ export function buildHTMLReport(p, d, m) {
     .gauge-bar { position: relative; height: 10px; border-radius: 99px; }
     .gauge-pin { position: absolute; top: -3px; width: 4px; height: 16px; background: #0f172a; border: 1.5px solid #fff; border-radius: 2px; transform: translateX(-50%); }
     .gauge-hint { font-size: 10px; color: #64748b; margin-top: 4px; }
+    .bridge { font-style: italic; color: #475569; border-left: 3px solid #94a3b8; padding-left: 10px; margin: 8px 0 12px; font-size: 12.1px; }
+    .intent-box { background: linear-gradient(135deg, #eff6ff, #f8fafc); border: 1.5px solid #93c5fd; border-left: 5px solid #1d4ed8; border-radius: 8px; padding: 11px 14px; margin: 10px 0 12px; font-size: 12px; }
+    .intent-box h3 { margin: 0 0 6px; color: #1e3a8a; font-size: 12.6px; }
+    .read-box { background: #eff6ff; border-left: 4px solid #2563eb; padding: 8px 12px; border-radius: 6px; margin: 4px 0 12px; font-size: 11.7px; color: #1e3a8a; }
+    .card-bad { background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 10px 13px; }
+    .card-bad h4 { margin: 0 0 4px; font-size: 12.1px; color: #b91c1c; }
+    .card-good { background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; padding: 10px 13px; }
+    .card-good h4 { margin: 0 0 4px; font-size: 12.1px; color: #047857; }
+    .do-dont-acc { margin-top: 18px; border: 1.5px solid #cbd5e1; border-radius: 10px; background: #f8fafc; padding: 10px 14px; }
+    .do-dont-acc summary { cursor: pointer; font-weight: 800; font-size: 13px; color: #1d4ed8; text-transform: uppercase; letter-spacing: 0.3px; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+    .do-dont-acc summary::-webkit-details-marker { display: none; }
+    .do-dont-acc summary::after { content: "▸ Klik untuk Buka / Tutup"; font-size: 11px; font-weight: 700; color: #64748b; text-transform: none; }
+    .do-dont-acc[open] summary::after { content: "▾ Tutup Panduan"; }
     .calc-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 11px 15px; margin-top: 8px; font-size: 12.2px; }
     .study-box { background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 8px; padding: 11px 15px; margin-top: 8px; font-size: 12.2px; }
     .mono { font-family: Consolas, 'Courier New', monospace; font-weight: 700; color: #0f172a; background: #e2e8f0; padding: 1px 4px; border-radius: 3px; }
@@ -486,7 +581,7 @@ export function buildHTMLReport(p, d, m) {
       .print-btn { display: none; }
       body { margin: 0; padding: 0; font-size: 10.5pt; }
       .hero { background: #0f172a !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      .gauge-bar, .micro-bar, .row-peak td, .row-stall td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .gauge-bar, .micro-bar, .row-peak td, .row-stall td, .read-box, .intent-box, .card-bad, .card-good { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .card, .calc-box, .study-box, .svg-wrap { break-inside: avoid; }
     }
   </style>
@@ -508,9 +603,10 @@ export function buildHTMLReport(p, d, m) {
     <div class="kpi-card"><div class="k-lbl">Status</div><div class="k-val" style="font-size:11.5px;">${statusShort}</div></div>
   </div>
 
-  <!-- BAHAGIAN 1: FALSAFAH REKA BENTUK -->
-  <h2>1. Falsafah Reka Bentuk Propeller Dron (Memahami Fungsi Asas)</h2>
-  <p>Propeller dron ialah <strong>sayap kapal terbang kecil yang berputar pada kelajuan tinggi</strong>. Setiap ciri geometri yang dilaras dalam aplikasi wujud atas sebab fizik yang khusus:</p>
+  <!-- BAHAGIAN 1: NIAT & FALSAFAH REKA BENTUK -->
+  <h2>1. Niat Reka Bentuk (Design by Intent) &amp; Falsafah Geometri Propeller</h2>
+  ${buildDesignIntentHTML(p, d, m)}
+  <p>Propeller dron ialah <strong>sayap kapal terbang kecil yang berputar pada kelajuan tinggi</strong>. Empat prinsip fizikal di bawah menerangkan <em>mengapa</em> setiap tetapan geometri dalam aplikasi ini wujud:</p>
   <div class="grid-2">
     <div class="card">
       <h4>1.1 Penjanaan Tujahan &amp; Tork</h4>
@@ -532,12 +628,13 @@ export function buildHTMLReport(p, d, m) {
   <div class="svg-wrap">${buildBladeSchematicSVG(p, m)}</div>
 
   <!-- BAHAGIAN 2: GLOSARI -->
-  <h2 class="page-break">2. Glosari &amp; Definisi Lengkap (Kamus "Dari Sifar")</h2>
+  <h2 class="page-break">2. Kamus Aerodinamik Propeller "Dari Sifar" (Definisi &amp; Simbol)</h2>
+  <p class="bridge">Sebelum membedah graf dan jadual pengiraan, jadual di bawah merumuskan makna fizikal bagi setiap simbol dan parameter industri yang digunakan dalam laporan ini.</p>
   <table>
     <tr><th style="width:24%">Istilah / Simbol</th><th style="width:76%">Definisi Kejuruteraan &amp; Kepentingannya dalam Reka Bentuk Dron</th></tr>
     <tr><td><strong>Kod Industri (${m.propCode})</strong></td><td>Dua digit pertama = <strong>Diameter</strong> (×0.1"), dua digit kedua = <strong>Pitch</strong> (×0.1"), diikuti bilangan bilah (B) dan arah putaran. Dron wajib menggunakan pasangan <strong>CW</strong> dan <strong>CCW</strong> bagi membatalkan tork tindak balas supaya badan dron stabil.</td></tr>
     <tr><td><strong>Pitch Geometri (inci)</strong></td><td>Jarak teori ke hadapan bagi satu putaran penuh dalam medium pepejal. Pitch tinggi memberi kelajuan puncak tinggi, tetapi memerlukan lebih tork dan mudah <em>stall</em> semasa <em>hover</em>.</td></tr>
-    <tr><td><strong>Planform, Washout &amp; Sweep</strong></td><td><strong>Planform</strong> = bentuk bilah dari atas (<em>Elliptical</em> cekap, <em>Bullnose</em> tujahan tinggi, <em>Scimitar</em> senyap). <strong>Washout</strong> mengurangkan sudut di hujung untuk elak <em>tip stall</em>. <strong>Sweep</strong> melemahkan bunyi akustik.</td></tr>
+    <tr><td><strong>Sweep, Rake &amp; Tip Taper</strong></td><td><strong>Sweep</strong> = lengkungan sapuan hujung bilah untuk melemahkan bunyi tonal &amp; menurunkan Mach efektif (M·cosΛ). <strong>Rake</strong> = kecondongan paksi-Z bilah supaya daya emparan mengimbangi daya lenturan tujahan. <strong>Tip Taper</strong> = kuncupan hujung bilah (tirus untuk cekap, lebar untuk tujahan maksimum). <strong>Washout</strong> mengurangkan sudut hujung bagi elak <em>tip stall</em>.</td></tr>
     <tr><td><strong>Halaju Aruhan (v<sub>i</sub>)</strong></td><td>Kelajuan udara yang disedut ke bawah (<em>downwash</em>) oleh putaran propeller itu sendiri walaupun dron sedang terapung pegun (<em>hover</em>, V<sub>∞</sub> = 0).</td></tr>
     <tr><td><strong>Sudut Aliran (φ) &amp; AoA (α)</strong></td><td><strong>φ</strong> = sudut angin relatif hasil gabungan <em>U</em> dan <em>(V<sub>∞</sub> + v<sub>i</sub>)</em>. <strong>Sudut Serangan (α = β − φ)</strong> ialah sudut antara kord bilah dan angin relatif. Jika α melebihi had (~12°–14°), aliran terpisah dan berlaku <strong>Stall</strong>.</td></tr>
     <tr><td><strong>Nombor Reynolds (Re)</strong></td><td>Nisbah daya inersia kepada kelikatan (<em>Re = ρWc/μ</em>). Propeller dron beroperasi pada <em>Low-Re</em> (30k–150k), memerlukan aerofoil khusus seperti Clark Y atau Eppler E63.</td></tr>
@@ -547,11 +644,14 @@ export function buildHTMLReport(p, d, m) {
   </table>
 
   <!-- BAHAGIAN 3: VISUALISASI GRAF ANALITIKAL -->
-  <h2 class="page-break">3. Visualisasi Prestasi &amp; Taburan Aerodinamik (Graf Vektor)</h2>
-  <p>Tiga graf di bawah dijana terus daripada penyelesai BEMT 20-segmen untuk membina gerak hati jurutera terhadap taburan beban, risiko <em>stall</em>, dan Hukum Afiniti RPM:</p>
+  <h2 class="page-break">3. Membaca Peta Kesihatan Propeller (Graf Vektor &amp; Panduan Bacaan)</h2>
+  <p class="bridge">Dengan istilah asas yang kini jelas, mari kita lihat bagaimana niat reka bentuk anda diterjemahkan kepada taburan beban sepanjang bilah (Graf 1), profil sudut aerodinamik (Graf 2), dan kelakuan kelajuan motor (Graf 3).</p>
   <div class="svg-wrap">${buildSpanLoadSVG(m)}</div>
+  <div class="read-box"><strong>Cara Membaca Graf 1:</strong> Perhatikan 3 zon warna di bahagian atas. Zon Pangkal (kelabu) menyumbang tujahan kecil tetapi menanggung beban struktur; Zon Kerja Utama 60%–85%R (hijau) ialah "enjin" sebenar propeller; manakala di Zon Tip Loss &gt;90%R (merah muda), garisan Prandtl <em>F</em> menjunam akibat pusaran hujung dan mengheret <em>dT/dr</em> turun.</div>
   <div class="svg-wrap">${buildAnglesSVG(p, m)}</div>
+  <div class="read-box"><strong>Cara Membaca Graf 2:</strong> Garisan oren ialah sudut serangan sebenar (<em>α = β − φ</em>). Mana-mana bahagian di atas garisan putus-putus merah mengalami <em>stall</em>. <em>Root stall</em> di pangkal (&lt;45%R) semasa <em>hover</em> adalah normal, tetapi pastikan zon kerja utama (60%–90%R) sentiasa berada di bawah garisan merah.</div>
   <div class="svg-wrap">${buildRpmSweepSVG(p, d, m)}</div>
+  <div class="read-box"><strong>Cara Membaca Graf 3 (Hukum Afiniti):</strong> Apabila RPM meningkat, Tujahan (biru) naik secara kuadratik (<em>T ∝ N²</em>) tetapi Kuasa (oren) melonjak secara kubik (<em>P ∝ N³</em>). Akibatnya, Kecekapan gf/W (hijau) <em>sentiasa menurun</em> apabila motor dipaksa berputar terlalu laju.</div>
 
   <!-- BAHAGIAN 4: JADUAL PENUH 20 STESEN BEMT -->
   <h2 class="page-break">4. Jadual Penuh 20 Stesen BEMT (Integrasi Sepanjang Bilah)</h2>
@@ -624,7 +724,11 @@ export function buildHTMLReport(p, d, m) {
     ${buildWhatIfRows(p, d, m)}
   </table>
 
-  <h3>Diagnostik Kejuruteraan</h3>
+  <h3>Audit Niat Reka Bentuk vs. Realiti Fizik (Design Intent Check)</h3>
+  <p class="bridge">Semakan automatik ini membandingkan tetapan geometri dan bahan yang anda pilih dengan had fizik sebenar:</p>
+  ${buildDesignIntentAuditHTML(p, d, m)}
+
+  <h3>Diagnostik Automatik Enjin BEMT &amp; Struktur</h3>
   ${diagHTML}
   ${vInfContextNote}
 
@@ -665,8 +769,49 @@ export function buildHTMLReport(p, d, m) {
       <li>Merujuk <strong>Graf 3 (RPM Sweep)</strong>, terangkan mengapa kecekapan (gf/W) sentiasa merosot apabila RPM dinaikkan, berdasarkan hubungan <em>T ∝ N<sup>2</sup></em> dan <em>P ∝ N<sup>3</sup></em>.</li>
       <li>Merujuk jadual <strong>What-If Trade-Off</strong>, apakah kompromi utama antara menaikkan <em>Pitch</em> berbanding menambah bilangan bilah?</li>
       <li>Bandingkan keputusan BEMT dengan simulasi CFD 3D anda—apakah punca utama perbezaan 5%–15% yang terhasil?</li>
+      <li><strong>Justifikasi Niat Reka Bentuk (Design Intent):</strong> Berdasarkan <em>Profil Niat Reka Bentuk</em> (Bahagian 1) dan <em>Audit Fizik</em> (Bahagian 5), adakah tetapan Pitch, Sweep, Rake, Tip Taper, dan Bahan anda berjaya memenuhi misi penerbangan yang disasarkan? Jika tidak, parameter manakah yang akan anda ubah dan mengapa?</li>
     </ol>
   </div>
+
+  <!-- LAMPIRAN AKHIR (ACCORDION): DO & DON'T / SALAH VS. BETUL -->
+  <details class="do-dont-acc">
+    <summary>Lampiran Rujukan Pelajar: Panduan "Do &amp; Don't" (Salah vs. Betul &amp; Perangkap Lazim)</summary>
+    <p style="margin-top:8px;font-size:11.8px;color:#475569;">Ruangan ini diletakkan di pengakhiran laporan dalam bentuk <em>accordion</em> supaya bacaan utama kekal ringkas. Klik untuk menyemak 4 perangkap reka bentuk paling kerap dilakukan oleh pelajar:</p>
+    <div class="grid-2">
+      <div class="card-bad">
+        <h4>✗ DON'T: Mengejar Tujahan dengan RPM &amp; Pitch Melampau</h4>
+        <p>Menaikkan RPM atau Pitch secara agresif memang melonjakkan tujahan, tetapi kuasa elektrik naik mengikut kuasa tiga (<em>P ∝ N³</em>), menjatuhkan gf/W, memanaskan motor/ESC, dan mencetuskan <em>stall</em> pangkal yang luas semasa <em>hover</em>.</p>
+      </div>
+      <div class="card-good">
+        <h4>✓ DO: Besarkan Diameter &amp; Kekalkan RPM Sederhana untuk Cekap</h4>
+        <p>Untuk masa terbang maksimum (<em>long-range / mapping</em>), pilih diameter terbesar yang muat pada rangka dron, 2 bilah, Pitch sederhana (P/D ≈ 0.4–0.55), dan hujung menirus (<em>Tip Taper &lt; 0.9×</em>).</p>
+      </div>
+      <div class="card-bad">
+        <h4>✗ DON'T: Guna Data Kering (Dry) Nylon di Iklim Lembap Malaysia</h4>
+        <p>Nylon (PA6 / PA66) menyerap lembapan udara lalu kehilangan 24%–66% kekakuan. Mengira keselamatan struktur menggunakan spesifikasi kering menyebabkan bilah melentur dan berisiko gagal di lapangan.</p>
+      </div>
+      <div class="card-good">
+        <h4>✓ DO: Aktifkan Derating Tropika &amp; Pilih Bahan Mengikut Saiz</h4>
+        <p>Gunakan <strong>Polycarbonate (PC)</strong> untuk FPV 3"–7" (tahan hentaman), <strong>PA612-CF30</strong> untuk dron komersial 8"–16" dalam cuaca lembap, dan <strong>CFRP</strong> bagi UAV besar (&gt;14").</p>
+      </div>
+      <div class="card-bad">
+        <h4>✗ DON'T: Terbang Terus Propeller Cetakan 3D FDM Tanpa Ujian</h4>
+        <p>Lapisan cetak FDM mempunyai ikatan paksi-Z yang lemah terhadap daya emparan serta permukaan ber tangga yang merosakkan aerodinamik <em>Low-Re</em>—berisiko berkecai pada RPM tinggi.</p>
+      </div>
+      <div class="card-good">
+        <h4>✓ DO: Guna Resin SLA Tough, Imbangan ISO G6.3 &amp; Spin-Rig 1.5×</h4>
+        <p>Untuk prototaip makmal, gunakan resin SLA, gosok basah permukaan, imbangkan mengikut had <strong>ISO 21940-11 G 6.3</strong> (miligram di tip), dan uji dalam kebuk pelindung pada ≥1.5× RPM operasi.</p>
+      </div>
+      <div class="card-bad">
+        <h4>✗ DON'T: Campur Aduk Konvensyen UIUC &amp; Helikopter (NASA)</h4>
+        <p>Menggunakan nilai <em>C<sub>T,prop</sub></em> (UIUC) terus ke dalam formula <em>C<sub>T,rotor</sub></em> (buku teks helikopter) menghasilkan ralat lebih 7× hingga 24× ganda pada ramalan kuasa dan <em>Figure of Merit</em>.</p>
+      </div>
+      <div class="card-good">
+        <h4>✓ DO: Semak Jadual Penukaran Dwi-Konvensyen Sebelum Banding</h4>
+        <p>Sentiasa gunakan faktor penukaran tepat (<em>C<sub>T,rotor</sub> = (4/π³) C<sub>T,prop</sub></em>) apabila membandingkan data ujian aplikasi dengan kertas penyelidikan NASA atau terowong angin UIUC.</p>
+      </div>
+    </div>
+  </details>
 </body>
 </html>`;
 }

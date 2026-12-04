@@ -1,5 +1,6 @@
 // Web Worker Enjin CAD (.STEP Multi-Body & NURBS) berasaskan OpenCascade / Replicad
 // Hab (Hub) & setiap Bilah dieksport sebagai Solid Bodies berasingan (makeCompound)
+// Menyokong Sweep, Rake (Pre-coning), dan Tip Taper industri
 import opencascade from 'replicad-opencascadejs/src/replicad_single.js';
 import opencascadeWasm from 'replicad-opencascadejs/src/replicad_single.wasm?url';
 import {
@@ -16,6 +17,7 @@ import {
   getRadii,
   getChordMm,
   getSweepMm,
+  getRakeMm,
   getPitchAngleDeg,
   generateAirfoil2D
 } from './aeroMath.js';
@@ -43,6 +45,7 @@ function makeBladeSectionWire(u, p) {
   const chord = getChordMm(uClamped, p);
   const thick = p.thickRoot + (p.thickTip - p.thickRoot) * uClamped;
   const sweep = getSweepMm(uClamped, p);
+  const rakeZ = getRakeMm(uClamped, p);
   const pitchDeg = getPitchAngleDeg(Math.max(rHub, r), uClamped, p);
 
   const loop2D = generateAirfoil2D(chord, p.airfoilType, thick, p.teMin, 24);
@@ -53,7 +56,7 @@ function makeBladeSectionWire(u, p) {
 
   const pts = loop2D.map(({ x, y }) => {
     const tangLocal = -x * cosB - y * sinB + sweep;
-    const axial = -x * sinB + y * cosB;
+    const axial = -x * sinB + y * cosB + rakeZ;
     const tang = dirSign * tangLocal;
     return [r, tang, axial];
   });

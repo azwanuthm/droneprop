@@ -28,6 +28,8 @@ function readState() {
     chordScale: Number($('inpChordScale').value),
     washoutDeg: Number($('inpWashout').value),
     sweepAmp: Number($('inpSweep').value),
+    rakeDeg: Number($('inpRake').value),
+    tipTaper: Number($('inpTipTaper').value),
     thickRoot: Number($('inpThickRoot').value),
     thickTip: Number($('inpThickTip').value),
     teMin: Number($('inpTEMin').value),
@@ -75,6 +77,8 @@ function syncLabels(p, d, m) {
   $('valChordScale').textContent = `${p.chordScale.toFixed(2)}×`;
   $('valWashout').textContent = `${p.washoutDeg.toFixed(1)}°`;
   $('valSweep').textContent = `${p.sweepAmp.toFixed(1)} mm`;
+  $('valRake').textContent = `${p.rakeDeg > 0 ? '+' : ''}${p.rakeDeg.toFixed(1)}°`;
+  $('valTipTaper').textContent = `${p.tipTaper.toFixed(2)}×`;
   $('valThickRoot').textContent = `${p.thickRoot.toFixed(1)}%`;
   $('valThickTip').textContent = `${p.thickTip.toFixed(1)}%`;
   $('valTEMin').textContent = `${p.teMin.toFixed(2)} mm`;

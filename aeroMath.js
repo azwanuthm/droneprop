@@ -154,6 +154,9 @@ export function enforceConstraints(rawP, rawD = null) {
   p.thickRoot = Math.max(7.0, Math.min(22.0, Number(p.thickRoot) || 13.0));
   p.thickTip = Math.max(4.5, Math.min(p.thickRoot, Number(p.thickTip) || 7.5));
   p.teMin = Math.max(0.25, Math.min(1.2, Number(p.teMin) || 0.45));
+  p.sweepAmp = Math.max(0, Math.min(14, Number(p.sweepAmp) || 0));
+  p.rakeDeg = Math.max(-5, Math.min(10, Number(p.rakeDeg) || 0));
+  p.tipTaper = Math.max(0.50, Math.min(1.30, Number(p.tipTaper) || 1.0));
 
   if (!rawD) return { p };
 
@@ -200,7 +203,8 @@ export function getChordMm(u, p) {
     shapeFactor = 0.56 + 0.54 * Math.sin(Math.PI * Math.pow(uClamped, 0.72)) * (1 - 0.28 * Math.pow(uClamped, 2.2));
   }
 
-  return Math.max(4.0, baseMaxChord * shapeFactor);
+  const taperFactor = 1 + ((p.tipTaper || 1.0) - 1.0) * Math.pow(uClamped, 1.45);
+  return Math.max(3.8, baseMaxChord * shapeFactor * taperFactor);
 }
 
 // Lengkungan sapuan (Sweep) dalam mm — menggunakan lengkung monotonik / scimitar yang disahkan
@@ -212,6 +216,15 @@ export function getSweepMm(u, p) {
     return amp * (0.45 * Math.sin(Math.PI * uPos) - 1.15 * Math.pow(uPos, 1.85));
   }
   return amp * Math.pow(uPos, 1.6);
+}
+
+// Anjakan paksi-Z akibat kecondongan bilah (Rake / Pre-coning) dalam mm
+export function getRakeMm(u, p) {
+  const { span } = getRadii(p);
+  const rakeDeg = p.rakeDeg || 0;
+  if (Math.abs(rakeDeg) < 0.01) return 0;
+  const uPos = Math.max(0, Math.min(1, u));
+  return Math.tan((rakeDeg * Math.PI) / 180) * (uPos * span);
 }
 
 // Sudut pintalan geometri beta(r) = atan(Pitch / (2*pi*r)) dengan washout hujung
@@ -378,10 +391,15 @@ export function solveBEMT(rawP, rawD = null) {
       const alphaDeg = betaDeg - (phi * 180) / Math.PI;
       const Re = (rho * W * c) / MU_AIR;
       const localMach = W / speedOfSound;
+      // Sapuan hujung bilah menurunkan nombor Mach normal efektif (M_eff = M * cos(Lambda))
+      const duSw = 0.05;
+      const dSw = getSweepMm(Math.min(1, u + duSw), p) - getSweepMm(Math.max(0, u - duSw), p);
+      const localSweepRad = Math.atan2(Math.abs(dSw), Math.max(1e-3, 2 * duSw * span));
+      const localMachNormal = localMach * Math.cos(localSweepRad);
       let { cl, cd, stalled } = evalAirfoilPolar(alphaDeg, Re, p.airfoilType);
-      // Pembetulan Kebolehmampatan Subsonik Prandtl-Glauert (aktif apabila M > 0.30)
-      if (localMach > 0.30) {
-        const mEff = Math.min(0.72, localMach);
+      // Pembetulan Kebolehmampatan Subsonik Prandtl-Glauert (aktif apabila M_normal > 0.30)
+      if (localMachNormal > 0.30) {
+        const mEff = Math.min(0.72, localMachNormal);
         const pgFactor = 1 / Math.sqrt(1 - mEff * mEff);
         cl *= pgFactor;
       }
@@ -529,7 +547,9 @@ export function solveBEMT(rawP, rawD = null) {
   const lpBase = 68.0
     + 50 * Math.log10(Math.max(10, uTip) / 120)
     + 10 * Math.log10(Math.max(1e-4, discArea) / 0.0127);
-  const dLSweep = p.planform === 'scimitar' ? -2.8 : (p.sweepAmp > 2 ? -1.2 : 0);
+  const dSwTip = Math.abs(getSweepMm(1.0, p) - getSweepMm(0.75, p));
+  const tipSweepDeg = (Math.atan2(dSwTip, Math.max(1e-3, 0.25 * span)) * 180) / Math.PI;
+  const dLSweep = -Math.min(3.2, (p.sweepAmp || 0) * 0.22 + (p.planform === 'scimitar' ? 1.0 : 0));
   const dLDuct = isDucted ? (d.tipClearance < 1.5 ? 2.5 : 1.0) : 0;
   const dLMach = tipMach > 0.55 ? 18 * (tipMach - 0.55) : 0;
   const splDba = Math.max(35, lpBase + dLSweep + dLDuct + dLMach);
@@ -608,7 +628,7 @@ export function solveBEMT(rawP, rawD = null) {
     totalTorqueNm, shaftPowerW, elecPowerW,
     effGfPerW, figureOfMerit, propEff,
     advanceRatioJ, ct, cp, cq, lambdaC, ctRotor, cpRotor, cqRotor, discLoadingNm2,
-    prandtlGlauertActive,
+    prandtlGlauertActive, tipSweepDeg,
     materialName: mat.name, materialShort: mat.shortName, isTropical,
     effStrengthMpa, effModulusGpa, rootCentrifugalStressMpa, structuralSF, minSF: mat.minSF,
     estMassG, isoG63_tipMg, isoG25_tipMg, isoG63_uPerGmm,

@@ -213,6 +213,18 @@ function updateQuadControlsUI(p, m) {
   const badge = $('qStatusBadge');
   badge.textContent = mix.statusText;
   badge.className = `font-extrabold text-[10px] ${mix.statusColor}`;
+
+  const hud = $('quadHudBanner');
+  if (hud) {
+    hud.textContent = mix.hudTitle;
+    const hudStyles = {
+      ok: 'bg-emerald-50/95 text-emerald-800 border-emerald-300',
+      info: 'bg-blue-50/95 text-blue-800 border-blue-300',
+      warn: 'bg-amber-50/95 text-amber-900 border-amber-300',
+      error: 'bg-rose-600/95 text-white border-rose-700 animate-pulse'
+    };
+    hud.className = `fixed top-14 left-1/2 -translate-x-1/2 z-20 rounded-xl px-4 py-1.5 text-xs font-extrabold shadow-md backdrop-blur-md border transition-all ${hudStyles[mix.hudLevel] || hudStyles.ok}`;
+  }
   $('quadTipBox').textContent = mix.tipText;
   $('qThrustVsW').textContent = `${mix.totalThrustGf.toFixed(0)} / ${mix.weightGf.toFixed(0)} gf`;
   $('qHoverMargin').textContent = `${mix.hoverThrottlePct.toFixed(0)}% / +${mix.headroomPct.toFixed(0)}%`;
@@ -265,6 +277,7 @@ function switchWorkspace(ws) {
   $('wsDuct').classList.toggle('flex', isDuct);
   $('wsQuad').classList.toggle('hidden', !isQuad);
   $('wsQuad').classList.toggle('flex', isQuad);
+  if ($('quadHudBanner')) $('quadHudBanner').classList.toggle('hidden', !isQuad);
 
   const activeCls = 'rounded-lg bg-white py-1.5 text-[11px] font-extrabold text-blue-700 shadow-sm';
   const idleCls = 'rounded-lg py-1.5 text-[11px] font-bold text-slate-600 hover:text-slate-900';
@@ -487,10 +500,10 @@ const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
-  if ($('chkSpin').checked && lastMetrics) {
+  if (lastMetrics) {
     if (activeWorkspace === 'quad') {
       quadSystem.stepSpin(lastQuadMix, dt);
-    } else {
+    } else if ($('chkSpin').checked) {
       const dir = lastMetrics.p.rotationDir === 'CW' ? -1 : 1;
       viewer.propGroup.rotation.z += dir * lastMetrics.m.omega * dt * 0.008;
     }

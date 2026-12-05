@@ -10,7 +10,7 @@ import {
   generateAirfoil2D
 } from './aeroMath.js';
 
-export function buildReportText(p, d, m, exportType = 'Rekod Parameter & Panduan CFD') {
+export function buildReportText(p, d, m, exportType = 'Rekod Parameter & Panduan CFD', quad = null) {
   const timestamp = new Date().toLocaleString('ms-MY');
   const afName = (AIRFOIL_DB[p.airfoilType] || AIRFOIL_DB.clarkY).name;
   const fmOrEta = m.figureOfMerit !== null
@@ -57,7 +57,13 @@ Jenis Eksport : ${exportType}
    - Unit Fail STEP/STL   : Milimeter (mm)
    - Mod CFD              : External Flow, Local Rotating Region (MRF/Sliding), ω = ${m.omega.toFixed(2)} rad/s pada Paksi-Z
    - Matlamat CFD (Goals) : Surface Goal -> Force (Z) [Thrust] & Torque (Z) [Kuasa]
-   - Cetakan 3D           : Resin SLA (Tough/Engineering) atau PA-CF, lakukan imbangan statik sebelum ujian.`;
+   - Cetakan 3D           : Resin SLA (Tough/Engineering) atau PA-CF, lakukan imbangan statik sebelum ujian.${quad ? `
+
+6. PENGESAHAN KAWALAN QUADCOPTER & FLIGHT CONTROLLER (TAB 3)
+   - Status Semasa        : ${quad.statusText} (FC PID: ${quad.fcEnabled ? 'ON' : 'OFF'} | Angin Sisi: ${quad.windMs.toFixed(1)} m/s)
+   - Throttle Hover/Margin: ${quad.hoverThrottlePct.toFixed(0)}% / +${quad.headroomPct.toFixed(0)}% Headroom
+   - Σ Tujahan vs Berat   : ${quad.totalThrustGf.toFixed(0)} gf / ${quad.weightGf.toFixed(0)} gf  |  Ralat Roll: ${quad.rollErrDeg >= 0 ? '+' : ''}${quad.rollErrDeg.toFixed(1)}°
+   - Ketepuan Motor (Sat) : ${quad.saturated ? 'YA (AMARAN: Motor mencecah 100% had RPM!)' : 'TIADA (Dalam julat kawalan selamat)'}` : ''}`;
 }
 
 // --- PENJANA GRAF SVG VEKTOR (100% LUAR TALIAN & TAJAM UNTUK CETAKAN PDF) ---
@@ -443,7 +449,7 @@ function buildDesignIntentAuditHTML(p, d, m) {
   return `<div class="grid-2">${cards.join('')}</div>`;
 }
 
-export function buildHTMLReport(p, d, m) {
+export function buildHTMLReport(p, d, m, quad = null) {
   const timestamp = new Date().toLocaleString('ms-MY');
   const afName = (AIRFOIL_DB[p.airfoilType] || AIRFOIL_DB.clarkY).name;
   const diagHTML = (!m.diagnostics || m.diagnostics.length === 0)
@@ -512,6 +518,66 @@ export function buildHTMLReport(p, d, m) {
   const statusShort = (!m.diagnostics || m.diagnostics.length === 0)
     ? '<span style="color:#059669">✓ SEIMBANG</span>'
     : (m.diagnostics.some((x) => x.level === 'error') ? '<span style="color:#dc2626">⛔ PERLU SEMAKAN</span>' : '<span style="color:#d97706">⚠ AMARAN RINGAN</span>');
+
+  // Bina Bahagian 8: Pengesahan Kawalan Quadcopter & Kestabilan PID (Tab 3)
+  const hoverUDefault = m.thrustGf > 1 ? Math.sqrt(((p.droneMassG || 650) / 4) / m.thrustGf) : 1.5;
+  const qData = quad || {
+    testedInTab3: false,
+    throttlePct: Math.min(100, Math.round(hoverUDefault * 100)),
+    pitchPct: 0,
+    rollPct: 0,
+    yawPct: 0,
+    hoverThrottlePct: hoverUDefault * 100,
+    headroomPct: Math.max(0, 100 - hoverUDefault * 100),
+    fcEnabled: true,
+    windMs: 0,
+    rollErrDeg: 0,
+    saturated: hoverUDefault > 1.0,
+    isFreeFall: false,
+    statusText: hoverUDefault > 1.0 ? 'TWR TIDAK MENCUKUPI' : 'HOVER PEGUN (LALAI)',
+    totalThrustGf: m.thrustGf * Math.min(1, hoverUDefault) ** 2 * 4,
+    weightGf: p.droneMassG || 650,
+    motors: [0, 1, 2, 3].map((idx) => {
+      const u = Math.min(1, hoverUDefault);
+      const isCW = idx === 0 || idx === 3;
+      return {
+        id: `M${idx + 1}`,
+        posLabel: ['Depan-Kiri', 'Depan-Kanan', 'Blkg-Kiri', 'Blkg-Kanan'][idx],
+        dir: isCW ? 'CW' : 'CCW',
+        u,
+        rawU: hoverUDefault,
+        rpm: p.rpm * u,
+        thrustGf: m.thrustGf * (u * u)
+      };
+    })
+  };
+
+  const qHeadroomOk = qData.headroomPct >= 20 && !qData.saturated && !qData.isFreeFall;
+  const qVerdictCls = (qData.saturated || qData.isFreeFall || !qData.fcEnabled)
+    ? 'err-box'
+    : (qHeadroomOk ? 'ok-box' : 'warn-box');
+  const qVerdictText = qData.isFreeFall
+    ? `⛔ AMARAN JATUH BEBAS: Rekod diambil pada Throttle ${qData.throttlePct}% (motor mati / tiada daya angkat). Flight Controller (PID) tidak mempunyai tork kawalan tanpa putaran asas rotor.`
+    : (!qData.fcEnabled
+      ? `⛔ FLIGHT CONTROLLER DIMATIKAN (FC: OFF): Tanpa gelung maklum balas PID, quadcopter bersifat tidak stabil secara semula jadi (ralat olengan semasa ${qData.rollErrDeg.toFixed(1)}°).`
+      : (qData.saturated
+        ? `⛔ KETEPUSAN MOTOR (UPPER-END SATURATION): Salah satu motor telah mencecah 100% had RPM semasa ujian (Angin ${qData.windMs.toFixed(1)} m/s, Throttle ${qData.throttlePct}%). Tingkatkan TWR propeller di Tab 1 atau kekalkan Throttle di bawah 80% untuk mengekalkan ruang kawalan PID.`
+        : (qHeadroomOk
+          ? `✓ PENGESAHAN KAWALAN LULUS: Propeller ini menyediakan ruang kawalan (Headroom) sebanyak +${qData.headroomPct.toFixed(0)}% di atas titik hover (${qData.hoverThrottlePct.toFixed(0)}%), mencukupi bagi Flight Controller (PID) menstabilkan dron terhadap angin lintang tanpa risiko ketepuan motor.`
+          : `⚠ MARGIN KAWALAN SEMPIT: Throttle hover (${qData.hoverThrottlePct.toFixed(0)}%) meninggalkan headroom hanya +${qData.headroomPct.toFixed(0)}% (<20%). Dron berisiko mengalami ketepuan motor apabila ditempuh angin lintang kencang atau semasa mendaki.`)));
+
+  const qMotorRowsHTML = (qData.motors || []).map((mot) => {
+    const pct = Math.min(100, Math.round(mot.u * 100));
+    const st = mot.u < 0.02 ? 'MATI' : (mot.rawU > 1.0 ? '<strong style="color:#dc2626;">TEPU 100%</strong>' : 'Normal');
+    return `<tr>
+      <td><strong>${mot.id}</strong> (${mot.posLabel})</td>
+      <td>${mot.dir}</td>
+      <td>${Math.round(mot.rpm).toLocaleString()} RPM</td>
+      <td>${mot.thrustGf.toFixed(0)} gf</td>
+      <td>${pct}%</td>
+      <td>${st}</td>
+    </tr>`;
+  }).join('');
 
   return `<!DOCTYPE html>
 <html lang="ms">
@@ -753,8 +819,35 @@ export function buildHTMLReport(p, d, m) {
     <li><strong>Matlamat (Goals):</strong> Rekod <em>Surface Goal</em> bagi <strong>Force (Z)</strong> [Thrust] dan <strong>Torque (Z)</strong> [Tork] pada permukaan propeller sehingga menumpu.</li>
   </ol>
 
-  <!-- BAHAGIAN 8: JADUAL PENGESAHAN & REFLEKSI -->
-  <h2>8. Jadual Pengesahan &amp; Soalan Refleksi Laporan Makmal</h2>
+  <!-- BAHAGIAN 8: PENGESAHAN KAWALAN QUADCOPTER & KESTABILAN PID (TAB 3) -->
+  <h2 class="page-break">8. Pengesahan Kawalan Quadcopter &amp; Kestabilan Flight Controller (Tab 3)</h2>
+  <p style="font-size:11.8px;color:#475569;margin-top:4px;">
+    Bahagian ini menghubungkan prestasi aerodinamik 1 propeller (Tab 1) kepada dinamik sistem 4-rotor X-Frame (2×CW, 2×CCW) dan keupayaan gelung kawalan <strong>Flight Controller (PID)</strong> mengekalkan kestabilan penerbangan.
+    ${qData.testedInTab3 ? '<em>(Direkod terus daripada sesi simulasi aktif Tab 3.)</em>' : '<em>(Anggaran automatik pada titik Hover Pegun berdasarkan prestasi Tab 1.)</em>'}
+  </p>
+  <div class="${qVerdictCls}" style="margin:8px 0 10px 0;">${qVerdictText}</div>
+  <table>
+    <tr>
+      <th>Throttle Hover / Headroom</th>
+      <th>Tetapan Ujian (Thr / Pit / Rol / Yaw)</th>
+      <th>Flight Controller (PID) &amp; Angin</th>
+      <th>Σ Tujahan vs. Berat (AUW)</th>
+    </tr>
+    <tr>
+      <td><strong>${qData.hoverThrottlePct.toFixed(0)}%</strong> / <strong style="color:${qHeadroomOk ? '#059669' : '#d97706'};">+${qData.headroomPct.toFixed(0)}%</strong></td>
+      <td>${qData.throttlePct}% / ${qData.pitchPct}% / ${qData.rollPct}% / ${qData.yawPct}%</td>
+      <td>FC: <strong>${qData.fcEnabled ? 'ON' : 'OFF'}</strong> | Angin: <strong>${qData.windMs.toFixed(1)} m/s</strong> | θ: ${qData.rollErrDeg >= 0 ? '+' : ''}${qData.rollErrDeg.toFixed(1)}°</td>
+      <td><strong>${qData.totalThrustGf.toFixed(0)} gf</strong> / ${qData.weightGf.toFixed(0)} gf (${qData.statusText})</td>
+    </tr>
+  </table>
+  <h3 style="margin-top:10px;font-size:12.5px;">Taburan Beban 4 Motor (Motor Mixing X-Frame)</h3>
+  <table>
+    <tr><th>Motor &amp; Posisi</th><th>Arah Putaran</th><th>Kelajuan (RPM)</th><th>Tujahan (gf)</th><th>Beban (%)</th><th>Status Kawalan</th></tr>
+    ${qMotorRowsHTML}
+  </table>
+
+  <!-- BAHAGIAN 9: JADUAL PENGESAHAN & REFLEKSI -->
+  <h2>9. Jadual Pengesahan &amp; Soalan Refleksi Laporan Makmal</h2>
   <table>
     <tr><th>Metrik Prestasi</th><th>Ramalan BEMT (Aplikasi)</th><th>Keputusan CFD / Thrust Stand</th><th>Perbezaan (%) &amp; Punca Fizikal</th></tr>
     <tr><td>Daya Tujahan (N / gf)</td><td>${m.totalThrustN.toFixed(2)} N (${m.thrustGf.toFixed(0)} gf)</td><td></td><td></td></tr>
@@ -770,6 +863,7 @@ export function buildHTMLReport(p, d, m) {
       <li>Merujuk jadual <strong>What-If Trade-Off</strong>, apakah kompromi utama antara menaikkan <em>Pitch</em> berbanding menambah bilangan bilah?</li>
       <li>Bandingkan keputusan BEMT dengan simulasi CFD 3D anda—apakah punca utama perbezaan 5%–15% yang terhasil?</li>
       <li><strong>Justifikasi Niat Reka Bentuk (Design Intent):</strong> Berdasarkan <em>Profil Niat Reka Bentuk</em> (Bahagian 1) dan <em>Audit Fizik</em> (Bahagian 5), adakah tetapan Pitch, Sweep, Rake, Tip Taper, dan Bahan anda berjaya memenuhi misi penerbangan yang disasarkan? Jika tidak, parameter manakah yang akan anda ubah dan mengapa?</li>
+      <li><strong>Integrasi Kawalan &amp; Kestabilan (Tab 3):</strong> Mengapakah quadcopter boleh mengalami <em>upper-end motor saturation</em> apabila Throttle dinaikkan hampir ke 100% dalam angin lintang walaupun TWR reka bentuk adalah tinggi? Seterusnya, terangkan apakah yang berlaku kepada arah relatif angin lintang terhadap badan dron (<em>Earth Frame vs. Body Frame</em>) sekiranya dron berpusing pada paksi Yaw (90°).</li>
     </ol>
   </div>
 
@@ -816,8 +910,8 @@ export function buildHTMLReport(p, d, m) {
 </html>`;
 }
 
-export function downloadHTMLReport(p, d, m) {
-  const html = buildHTMLReport(p, d, m);
+export function downloadHTMLReport(p, d, m, quad = null) {
+  const html = buildHTMLReport(p, d, m, quad);
   const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

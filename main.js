@@ -197,7 +197,51 @@ function updateAll() {
 }
 
 // --- Penukar Workspace (3 Tab) ---
+function syncYawLock() {
+  const windActive = fcSim.sim.steadyWindMs > 0.05 || fcSim.sim.gustPulseMs > 0.2;
+  const yawInput = $('inpQYaw');
+  const lockBadge = $('yawLockBadge');
+  if (!yawInput) return;
+  if (windActive) {
+    if (Number(yawInput.value) !== 0) yawInput.value = 0;
+    yawInput.disabled = true;
+    yawInput.className = 'w-full accent-amber-600 opacity-40 cursor-not-allowed';
+    if (lockBadge) lockBadge.classList.remove('hidden');
+  } else {
+    yawInput.disabled = false;
+    yawInput.className = 'w-full accent-amber-600';
+    if (lockBadge) lockBadge.classList.add('hidden');
+  }
+}
+
+function buildQuadSnapshot() {
+  if (!lastMetrics) return null;
+  const { p, m } = lastMetrics;
+  // Jika pengguna belum pernah buka Tab 3, kira nilai hover lalai berasaskan Tab 1
+  if (!lastQuadMix) {
+    const hoverPct = Math.max(15, Math.min(95, Math.round(Math.sqrt(((p.droneMassG || 650) / 4) / Math.max(1, m.thrustGf)) * 100)));
+    const mix = computeQuadMixing({ throttle: hoverPct, pitch: 0, roll: 0, yaw: 0 }, p, m, fcSim.sim);
+    return {
+      testedInTab3: false,
+      throttlePct: hoverPct,
+      pitchPct: 0,
+      rollPct: 0,
+      yawPct: 0,
+      ...mix
+    };
+  }
+  return {
+    testedInTab3: true,
+    throttlePct: Number($('inpQThrottle').value),
+    pitchPct: Number($('inpQPitch').value),
+    rollPct: Number($('inpQRoll').value),
+    yawPct: Number($('inpQYaw').value),
+    ...lastQuadMix
+  };
+}
+
 function updateQuadControlsUI(p, m) {
+  syncYawLock();
   const ctrl = {
     throttle: Number($('inpQThrottle').value),
     pitch: Number($('inpQPitch').value),
@@ -256,7 +300,15 @@ function setQuadScenario(sceneKey) {
   if (sceneKey === 'climb') t = Math.min(95, hoverPct + 22);
   else if (sceneKey === 'pitch') pit = 65;
   else if (sceneKey === 'roll') rol = 65;
-  else if (sceneKey === 'yaw') yaw = 70;
+  else if (sceneKey === 'yaw') {
+    yaw = 70;
+    // Kosongkan angin lintang secara automatik supaya demonstrasi Yaw berjalan lancar
+    $('inpWindSteady').value = 0;
+    $('valWindSteady').textContent = '0.0 m/s';
+    fcSim.sim.steadyWindMs = 0;
+    fcSim.reset();
+    syncYawLock();
+  }
 
   $('inpQThrottle').value = t;
   $('inpQPitch').value = pit;
@@ -330,6 +382,7 @@ $('chkFcPid').addEventListener('change', (e) => {
 });
 $('btnWindGust').addEventListener('click', () => {
   fcSim.triggerGust(9.0);
+  syncYawLock();
 });
 $('btnFcReset').addEventListener('click', () => {
   $('inpWindSteady').value = 0;
@@ -342,6 +395,7 @@ $('inpWindSteady').addEventListener('input', (e) => {
   const w = Number(e.target.value);
   fcSim.sim.steadyWindMs = w;
   $('valWindSteady').textContent = `${w.toFixed(1)} m/s`;
+  syncYawLock();
 });
 
 // --- Pratetap Industri ---
@@ -496,12 +550,17 @@ $('btnStlDuct').addEventListener('click', () => {
 });
 
 $('btnReportHTML').addEventListener('click', () => {
-  if (lastMetrics) downloadHTMLReport(lastMetrics.p, lastMetrics.d, lastMetrics.m);
+  if (lastMetrics) downloadHTMLReport(lastMetrics.p, lastMetrics.d, lastMetrics.m, buildQuadSnapshot());
 });
+if ($('btnReportHTMLQuad')) {
+  $('btnReportHTMLQuad').addEventListener('click', () => {
+    if (lastMetrics) downloadHTMLReport(lastMetrics.p, lastMetrics.d, lastMetrics.m, buildQuadSnapshot());
+  });
+}
 
 $('btnParamModal').addEventListener('click', () => {
   if (!lastMetrics) return;
-  $('paramContent').textContent = buildReportText(lastMetrics.p, lastMetrics.d, lastMetrics.m);
+  $('paramContent').textContent = buildReportText(lastMetrics.p, lastMetrics.d, lastMetrics.m, 'Rekod Parameter & Panduan CFD', buildQuadSnapshot());
   $('paramModal').classList.remove('hidden');
   $('paramModal').classList.add('flex');
 });

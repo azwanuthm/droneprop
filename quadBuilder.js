@@ -52,6 +52,106 @@ function makeTextSprite(text, bgHex = '#0f172a', textHex = '#ffffff') {
   return sprite;
 }
 
+
+// Penjana Kad Telemetri 3D Hidup bagi setiap motor (M1-M4: Arah, RPM, Tujahan gf & Bar Beban %)
+function createLiveMotorBadge(baseTitle, isCW) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 320;
+  canvas.height = 132;
+  const ctx = canvas.getContext('2d');
+  const tex = new THREE.CanvasTexture(canvas);
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.renderOrder = 22;
+
+  let lastKey = '';
+
+  function update(mot) {
+    const isOff = !mot || mot.u < 0.02;
+    const isSat = !isOff && mot.rawU > 1.0;
+    const isFight = !isOff && !isSat && mot.isFightingWind;
+    const rpmVal = isOff ? 0 : Math.round(mot.rpm / 10) * 10;
+    const gfVal = isOff ? 0 : Math.round(mot.thrustGf);
+    const pctVal = isOff ? 0 : Math.min(100, Math.round(mot.u * 100));
+    const stateTag = isOff ? 'OFF' : (isSat ? 'SAT' : (isFight ? 'FC' : 'OK'));
+
+    const key = `${rpmVal}|${gfVal}|${pctVal}|${stateTag}`;
+    if (key === lastKey) return;
+    lastKey = key;
+
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    // Warna tema dinamik mengikut status motor
+    const hdrBg = isSat ? '#dc2626' : (isFight ? '#d97706' : (isOff ? '#475569' : (isCW ? '#0284c7' : '#1d4ed8')));
+    const borderCol = isSat ? '#fca5a5' : (isFight ? '#fcd34d' : '#ffffff');
+    const barCol = isSat ? '#ef4444' : (isFight ? '#f59e0b' : (isCW ? '#38bdf8' : '#34d399'));
+
+    // Latar kad gelap separa lutsinar
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
+    ctx.beginPath();
+    ctx.roundRect(6, 6, W - 12, H - 12, 18);
+    ctx.fill();
+
+    // Jalur kepala atas
+    ctx.fillStyle = hdrBg;
+    ctx.beginPath();
+    ctx.roundRect(6, 6, W - 12, 42, [18, 18, 0, 0]);
+    ctx.fill();
+
+    // Sempadan luar
+    ctx.strokeStyle = borderCol;
+    ctx.lineWidth = isSat ? 4.5 : 3;
+    ctx.beginPath();
+    ctx.roundRect(6, 6, W - 12, H - 12, 18);
+    ctx.stroke();
+
+    // Teks Kepala: M1 · CW + Status Kanan (100% TEPU / FC / %)
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 23px Inter, Segoe UI, Arial, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(baseTitle, 20, 28);
+
+    ctx.textAlign = 'right';
+    ctx.font = 'bold 20px Consolas, monospace';
+    const rightTag = isSat ? 'TEPU 100%' : (isOff ? 'MATI' : `${pctVal}%`);
+    ctx.fillText(rightTag, W - 20, 28);
+
+    // Baris Data Utama: RPM & Tujahan (gf)
+    ctx.textAlign = 'center';
+    if (isOff) {
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 23px Consolas, monospace';
+      ctx.fillText('0 rpm  |  0 gf', W / 2, 74);
+    } else {
+      ctx.fillStyle = isSat ? '#fecaca' : '#f8fafc';
+      ctx.font = 'bold 23px Consolas, monospace';
+      ctx.fillText(`${rpmVal.toLocaleString()} rpm · ${gfVal} gf`, W / 2, 74);
+    }
+
+    // Bar Kemajuan Beban Motor (0% - 100%)
+    const bx = 20, by = 98, bw = W - 40, bh = 16;
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 8);
+    ctx.fill();
+
+    if (pctVal > 0) {
+      ctx.fillStyle = barCol;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, Math.max(12, (bw * pctVal) / 100), bh, 8);
+      ctx.fill();
+    }
+
+    tex.needsUpdate = true;
+  }
+
+  // Lukis keadaan awal
+  update({ u: 0.5, rawU: 0.5, rpm: 0, thrustGf: 0, isFightingWind: false });
+  return { sprite, update };
+}
+
 // Penjana Arka Arah Putaran (CW / CCW) di sekeliling setiap rotor
 function makeRotationArc(radius, isCW, colorHex) {
   const grp = new THREE.Group();
@@ -400,6 +500,7 @@ export function createQuadSystem(scene) {
     rotorGroups: [],
     blurDiscs: [],
     thrustArrows: [],
+    motorBadges: [],
     totalArrow: null,
     weightArrow: null,
     armLen: 100
@@ -412,6 +513,7 @@ export function createQuadSystem(scene) {
     state.rotorGroups = [];
     state.blurDiscs = [];
     state.thrustArrows = [];
+    state.motorBadges = [];
     state.windArrows = [];
 
     const { rTip } = getRadii(p);
@@ -622,10 +724,11 @@ export function createQuadSystem(scene) {
       rotArc.position.set(mx, my, motorH + p.hubHeight * 0.52);
       bodyGroup.add(rotArc);
 
-      const mLbl = makeTextSprite(labelText, isCW ? '#0284c7' : '#1d4ed8', '#ffffff');
-      mLbl.position.set(mx * 1.32, my * 1.32, motorH + p.hubHeight + 10);
-      mLbl.scale.set(rTip * 0.68, rTip * 0.19, 1);
-      bodyGroup.add(mLbl);
+      const mBadge = createLiveMotorBadge(labelText, isCW);
+      mBadge.sprite.position.set(mx * 1.38, my * 1.38, motorH + p.hubHeight + 14);
+      mBadge.sprite.scale.set(rTip * 0.96, rTip * 0.40, 1);
+      bodyGroup.add(mBadge.sprite);
+      state.motorBadges.push(mBadge);
 
       const arrowLen = Math.max(25, rTip * 0.9);
       const tArrow = new THREE.ArrowHelper(
@@ -680,6 +783,10 @@ export function createQuadSystem(scene) {
       const disc = state.blurDiscs[i];
       if (disc && disc.material) {
         disc.material.opacity = mot.u > 0.02 ? (0.04 + 0.18 * (mot.u * mot.u)) : 0.0;
+      }
+      const badge = state.motorBadges[i];
+      if (badge) {
+        badge.update(mot);
       }
     });
 

@@ -243,7 +243,7 @@ function updateQuadControlsUI(p, m) {
 
   drawQuadRightCharts(
     p, m, mix, fcSim.sim,
-    $('canvasAirfoil'), $('canvasTriangle'), $('canvasSpan'), $('stationBadge')
+    $('canvasAirfoil'), $('canvasTriangle'), $('canvasSpan'), $('stationBadge'), $('pidCaption')
   );
 }
 
@@ -290,6 +290,7 @@ function switchWorkspace(ws) {
     $('rightPanelTitle').textContent = isQuad ? 'FC (PID) & Segitiga Halaju' : 'Analisis Keratan & Span';
   }
   if ($('selStation')) $('selStation').classList.toggle('hidden', isQuad);
+  if ($('pidCaption')) $('pidCaption').classList.toggle('hidden', !isQuad);
   if (isQuad) fcSim.reset();
 
   const activeCls = 'rounded-lg bg-white py-1.5 text-[11px] font-extrabold text-blue-700 shadow-sm';
@@ -540,7 +541,7 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   if (lastMetrics) {
     if (activeWorkspace === 'quad') {
-      fcSim.step(dt, lastMetrics.p, lastMetrics.m);
+      fcSim.step(dt, lastMetrics.p, lastMetrics.m, Number($('inpQThrottle').value));
       updateQuadControlsUI(lastMetrics.p, lastMetrics.m);
       quadSystem.stepSpin(lastQuadMix, dt);
       quadSystem.stepWind(fcSim.sim.windEffMs, dt);

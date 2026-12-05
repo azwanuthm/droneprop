@@ -1,7 +1,7 @@
 // Pembina Geometri 3D Propeller Dron (Three.js)
-// Menyokong Planform Industri, Suis CW/CCW dengan Winding Order Sah untuk STL, dan Hab Piawai
+// Menyokong Planform Industri, Sweep, Rake (Pre-coning), Suis CW/CCW dengan Winding Order Sah untuk STL, dan Hab Piawai
 import * as THREE from 'three';
-import { getRadii, getChordMm, getSweepMm, getPitchAngleDeg, generateAirfoil2D } from './aeroMath.js';
+import { getRadii, getChordMm, getSweepMm, getRakeMm, getPitchAngleDeg, generateAirfoil2D } from './aeroMath.js';
 
 function disposeGroup(group) {
   while (group.children.length > 0) {
@@ -23,6 +23,7 @@ export function getBladeSection3D(u, p, nPts = 26) {
   const chord = getChordMm(uClamped, p);
   const thick = p.thickRoot + (p.thickTip - p.thickRoot) * uClamped;
   const sweep = getSweepMm(uClamped, p);
+  const rakeZ = getRakeMm(uClamped, p);
   const pitchDeg = getPitchAngleDeg(Math.max(rHub, r), uClamped, p);
 
   const loop2D = generateAirfoil2D(chord, p.airfoilType, thick, p.teMin, nPts);
@@ -37,7 +38,7 @@ export function getBladeSection3D(u, p, nPts = 26) {
   return loop2D.map(({ x, y }) => {
     // x < 0 ialah Leading Edge; x > 0 ialah Trailing Edge
     const tangLocal = -x * cosB - y * sinB + sweep;
-    const axial = -x * sinB + y * cosB;
+    const axial = -x * sinB + y * cosB + rakeZ;
     const tang = dirSign * tangLocal;
     return new THREE.Vector3(r, tang, axial);
   });

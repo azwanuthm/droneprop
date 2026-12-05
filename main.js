@@ -8,6 +8,7 @@ import { solveBEMT, enforceConstraints } from './aeroMath.js';
 import { createViewer } from './viewer3D.js';
 import { rebuildProp3D } from './propBuilder.js';
 import { rebuildDuct3D } from './ductBuilder.js';
+import { createQuadSystem, computeQuadMixing } from './quadBuilder.js';
 import { drawCharts2D } from './charts2D.js';
 import { buildReportText, downloadHTMLReport } from './paramExporter.js';
 
@@ -16,6 +17,8 @@ const viewer = createViewer($('canvasWrap'));
 
 let activeWorkspace = 'prop';
 let lastMetrics = null;
+const quadSystem = createQuadSystem(viewer.scene);
+let lastQuadMix = null;
 
 function readState() {
   const rawP = {
@@ -165,40 +168,132 @@ function updateAll() {
 
   // Bina semula 3D
   const isDuctWs = activeWorkspace === 'duct';
+  const isQuadWs = activeWorkspace === 'quad';
   rebuildProp3D(p, viewer, {
-    showRibs: !isDuctWs && $('chkRibs').checked,
-    showAxis: $('chkAxis').checked
+    showRibs: !isDuctWs && !isQuadWs && $('chkRibs').checked,
+    showAxis: !isQuadWs && $('chkAxis').checked
   });
 
   rebuildDuct3D(p, d, viewer, {
-    visible: d.enableDuct || isDuctWs,
+    visible: !isQuadWs && (d.enableDuct || isDuctWs),
     solidMode: isDuctWs
   });
+
+  viewer.propGroup.visible = !isQuadWs;
+  viewer.axisGroup.visible = !isQuadWs;
+  quadSystem.quadRoot.visible = isQuadWs;
+
+  if (isQuadWs) {
+    quadSystem.rebuild(p, viewer.propGroup);
+    updateQuadControlsUI(p, m);
+  }
 
   // Graf 2D
   const stIdx = Number($('selStation').value);
   drawCharts2D(p, m, stIdx, $('canvasAirfoil'), $('canvasTriangle'), $('canvasSpan'), $('stationBadge'));
 }
 
-// --- Penukar Workspace ---
+// --- Penukar Workspace (3 Tab) ---
+function updateQuadControlsUI(p, m) {
+  const ctrl = {
+    throttle: Number($('inpQThrottle').value),
+    pitch: Number($('inpQPitch').value),
+    roll: Number($('inpQRoll').value),
+    yaw: Number($('inpQYaw').value)
+  };
+  $('valQThrottle').textContent = `${ctrl.throttle}%`;
+  $('valQPitch').textContent = `${ctrl.pitch > 0 ? '+' : ''}${ctrl.pitch}%`;
+  $('valQRoll').textContent = `${ctrl.roll > 0 ? '+' : ''}${ctrl.roll}%`;
+  $('valQYaw').textContent = `${ctrl.yaw > 0 ? '+' : ''}${ctrl.yaw}%`;
+
+  const mix = computeQuadMixing(ctrl, p, m);
+  lastQuadMix = mix;
+  quadSystem.updateVisuals(mix, p);
+
+  const badge = $('qStatusBadge');
+  badge.textContent = mix.statusText;
+  badge.className = `font-extrabold text-[10px] ${mix.statusColor}`;
+  $('quadTipBox').textContent = mix.tipText;
+  $('qThrustVsW').textContent = `${mix.totalThrustGf.toFixed(0)} / ${mix.weightGf.toFixed(0)} gf`;
+  $('qHoverMargin').textContent = `${mix.hoverThrottlePct.toFixed(0)}% / +${mix.headroomPct.toFixed(0)}%`;
+  $('qNetYaw').textContent = `${mix.netYawTorqueNm >= 0 ? '+' : ''}${mix.netYawTorqueNm.toFixed(4)} N·m`;
+
+  mix.motors.forEach((mot, idx) => {
+    const el = $(`qM${idx + 1}`);
+    if (el) {
+      el.textContent = `${Math.round(mot.rpm).toLocaleString()} rpm (${mot.thrustGf.toFixed(0)}g)`;
+      el.className = mot.rawU > 1.0 ? 'text-rose-400 font-bold' : 'text-slate-200';
+    }
+  });
+}
+
+function setQuadScenario(sceneKey) {
+  const hoverPct = lastMetrics
+    ? Math.max(15, Math.min(95, Math.round(Math.sqrt(((lastMetrics.p.droneMassG || 650) / 4) / Math.max(1, lastMetrics.m.thrustGf)) * 100)))
+    : 50;
+
+  let t = hoverPct, pit = 0, rol = 0, yaw = 0;
+  if (sceneKey === 'climb') t = Math.min(95, hoverPct + 22);
+  else if (sceneKey === 'pitch') pit = 65;
+  else if (sceneKey === 'roll') rol = 65;
+  else if (sceneKey === 'yaw') yaw = 70;
+
+  $('inpQThrottle').value = t;
+  $('inpQPitch').value = pit;
+  $('inpQRoll').value = rol;
+  $('inpQYaw').value = yaw;
+
+  document.querySelectorAll('.qscene-btn').forEach((btn) => {
+    const active = btn.dataset.qscene === sceneKey;
+    const span2 = btn.dataset.qscene === 'yaw' ? ' col-span-2' : '';
+    btn.className = active
+      ? `qscene-btn rounded-lg border border-blue-500 bg-blue-600 px-1.5 py-1.5 text-[10.5px] font-bold text-white shadow-sm${span2}`
+      : `qscene-btn rounded-lg border border-slate-200 bg-white px-1.5 py-1.5 text-[10.5px] font-bold text-slate-700 hover:bg-blue-50${span2}`;
+  });
+
+  if (lastMetrics) updateQuadControlsUI(lastMetrics.p, lastMetrics.m);
+}
+
 function switchWorkspace(ws) {
   activeWorkspace = ws;
   const isProp = ws === 'prop';
-  $('wsProp').classList.toggle('hidden', !isProp);
-  $('wsDuct').classList.toggle('hidden', isProp);
-  $('wsDuct').classList.toggle('flex', !isProp);
+  const isDuct = ws === 'duct';
+  const isQuad = ws === 'quad';
 
-  $('tabProp').className = isProp
-    ? 'rounded-lg bg-white py-1.5 text-xs font-extrabold text-blue-700 shadow-sm'
-    : 'rounded-lg py-1.5 text-xs font-bold text-slate-600 hover:text-slate-900';
-  $('tabDuct').className = !isProp
-    ? 'rounded-lg bg-white py-1.5 text-xs font-extrabold text-blue-700 shadow-sm'
-    : 'rounded-lg py-1.5 text-xs font-bold text-slate-600 hover:text-slate-900';
+  $('wsProp').classList.toggle('hidden', !isProp);
+  $('wsDuct').classList.toggle('hidden', !isDuct);
+  $('wsDuct').classList.toggle('flex', isDuct);
+  $('wsQuad').classList.toggle('hidden', !isQuad);
+  $('wsQuad').classList.toggle('flex', isQuad);
+
+  const activeCls = 'rounded-lg bg-white py-1.5 text-[11px] font-extrabold text-blue-700 shadow-sm';
+  const idleCls = 'rounded-lg py-1.5 text-[11px] font-bold text-slate-600 hover:text-slate-900';
+  $('tabProp').className = isProp ? activeCls : idleCls;
+  $('tabDuct').className = isDuct ? activeCls : idleCls;
+  $('tabQuad').className = isQuad ? activeCls : idleCls;
+
   updateAll();
+  if (isQuad && lastMetrics) {
+    setQuadScenario('hover');
+    viewer.setCameraView('iso', quadSystem.getArmLen() * 1.65);
+  } else if (lastMetrics) {
+    viewer.setCameraView('iso', (lastMetrics.p.diameterIn * 25.4) / 2);
+  }
 }
 
 $('tabProp').addEventListener('click', () => switchWorkspace('prop'));
 $('tabDuct').addEventListener('click', () => switchWorkspace('duct'));
+$('tabQuad').addEventListener('click', () => switchWorkspace('quad'));
+
+document.querySelectorAll('.qscene-btn').forEach((btn) => {
+  btn.addEventListener('click', () => setQuadScenario(btn.dataset.qscene));
+});
+$('btnQuadNeutral').addEventListener('click', () => setQuadScenario('hover'));
+['inpQThrottle', 'inpQPitch', 'inpQRoll', 'inpQYaw'].forEach((id) => {
+  $(id).addEventListener('input', () => {
+    if (lastMetrics) updateQuadControlsUI(lastMetrics.p, lastMetrics.m);
+  });
+});
 
 // --- Pratetap Industri ---
 function applyPreset(key) {
@@ -393,8 +488,12 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
   if ($('chkSpin').checked && lastMetrics) {
-    const dir = lastMetrics.p.rotationDir === 'CW' ? -1 : 1;
-    viewer.propGroup.rotation.z += dir * lastMetrics.m.omega * dt * 0.008;
+    if (activeWorkspace === 'quad') {
+      quadSystem.stepSpin(lastQuadMix, dt);
+    } else {
+      const dir = lastMetrics.p.rotationDir === 'CW' ? -1 : 1;
+      viewer.propGroup.rotation.z += dir * lastMetrics.m.omega * dt * 0.008;
+    }
   }
   viewer.controls.update();
   viewer.renderer.render(viewer.scene, viewer.camera);

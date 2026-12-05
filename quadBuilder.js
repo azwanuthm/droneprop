@@ -695,14 +695,14 @@ export function drawQuadRightCharts(p, m, mix, fcSim, c1, c2, c3, badgeEl) {
 
   if (badgeEl) {
     badgeEl.textContent = mix.fcEnabled
-      ? (mix.saturated ? 'FC: TEPU' : `FC: ON (${mix.rollErrDeg.toFixed(1)}°)`)
+      ? (mix.saturated ? 'FC: TEPU' : `FC: ON (${mix.rollErrDeg >= 0 ? '+' : ''}${mix.rollErrDeg.toFixed(1)}°)`)
       : 'FC: OFF';
     badgeEl.className = mix.saturated || !mix.fcEnabled
       ? 'rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700'
       : 'rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700';
   }
 
-  // --- KANVAS 1: Segitiga Halaju Dinamik (Hover Asal vs Pembetulan FC + Advancing/Retreating) ---
+  // --- KANVAS 1: Segitiga Halaju Dinamik 75%R (Hover Asal vs Pembetulan FC) ---
   if (c1) {
     const ctx = c1.getContext('2d');
     const W = c1.width, H = c1.height;
@@ -710,24 +710,42 @@ export function drawQuadRightCharts(p, m, mix, fcSim, c1, c2, c3, badgeEl) {
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(0, 0, W, H);
 
-    const st75 = m.stations[Math.min(14, m.stations.length - 1)] || m.stations[0];
-    const uBase = (st75 ? st75.uTan : m.uTip * 0.75) * Math.max(0.15, mix.thr);
-    const viBase = (st75 ? st75.vi : 6) * Math.max(0.15, mix.thr);
+    // FIX: guna st75.U (bukan st75.uTan) dengan sandaran selamat supaya tiada NaN
+    const st75 = (m.stations && m.stations[Math.min(14, m.stations.length - 1)]) || (m.stations && m.stations[0]);
+    const refU = (st75 && Number.isFinite(st75.U)) ? st75.U : (m.uTip * 0.75);
+    const refVi = (st75 && Number.isFinite(st75.vi)) ? st75.vi : 6.0;
+
+    const uBase = refU * Math.max(0.15, mix.thr);
+    const viBase = refVi * Math.max(0.15, mix.thr);
     const activeMot = mix.activeMotor;
-    const uAct = (st75 ? st75.uTan : m.uTip * 0.75) * Math.max(0.15, activeMot.u);
-    const viAct = (st75 ? st75.vi : 6) * Math.max(0.15, activeMot.u);
+    const uAct = refU * Math.max(0.15, activeMot.u);
+    const viAct = refVi * Math.max(0.15, activeMot.u);
     const windV = mix.windMs || 0;
 
-    const maxU = Math.max(25, uBase, uAct + windV) * 1.12;
-    const maxV = Math.max(10, viBase, viAct) * 1.45;
-    const ox = 16, oy = H - 14;
-    const scaleX = (W - 36) / maxU;
-    const scaleY = (H - 34) / maxV;
+    const maxU = Math.max(20, uBase, uAct + windV) * 1.15;
+    const maxV = Math.max(8, viBase, viAct) * 1.45;
+    const ox = 16, oy = H - 15;
+    const scaleX = (W - 44) / maxU;
+    const scaleY = (H - 36) / maxV;
 
-    // Tajuk
+    // Bar Tajuk Bersih (Tiada Pertindihan)
     ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 9.5px Inter, sans-serif';
-    ctx.fillText('1. Segitiga Halaju 75%R (Hover vs FC)', 8, 12);
+    ctx.font = 'bold 9px Inter, sans-serif';
+    ctx.fillText('1. Segitiga Halaju (75%R)', 7, 12);
+
+    if (windV > 0.3) {
+      ctx.fillStyle = '#0e7490';
+      ctx.font = 'bold 8.5px Consolas, monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(`Angin ±${windV.toFixed(1)} m/s`, W - 6, 12);
+      ctx.textAlign = 'left';
+    } else {
+      ctx.fillStyle = '#64748b';
+      ctx.font = 'bold 8px Inter, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('┅ Hover   ━ FC', W - 6, 12);
+      ctx.textAlign = 'left';
+    }
 
     // Segitiga Kelabu Putus-Putus (Hover Asal)
     const bx = ox + uBase * scaleX;
@@ -744,10 +762,20 @@ export function drawQuadRightCharts(p, m, mix, fcSim, c1, c2, c3, badgeEl) {
     ctx.stroke();
     ctx.restore();
 
-    // Segitiga Padu (Motor Aktif / Pembetulan FC)
+    // Segitiga Padu Berwarna (Motor Aktif / Pembetulan FC)
     const ax = ox + uAct * scaleX;
     const ay = oy - viAct * scaleY;
     const actColor = mix.saturated ? '#dc2626' : (Math.abs(mix.fcRollCmd) > 0.04 ? '#d97706' : '#2563eb');
+    const actFill = mix.saturated ? 'rgba(220,38,38,0.10)' : (Math.abs(mix.fcRollCmd) > 0.04 ? 'rgba(217,119,6,0.12)' : 'rgba(37,99,235,0.10)');
+
+    ctx.fillStyle = actFill;
+    ctx.beginPath();
+    ctx.moveTo(ox, oy);
+    ctx.lineTo(ax, oy);
+    ctx.lineTo(ax, ay);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.strokeStyle = actColor;
     ctx.lineWidth = 2.0;
     ctx.beginPath();
@@ -757,26 +785,32 @@ export function drawQuadRightCharts(p, m, mix, fcSim, c1, c2, c3, badgeEl) {
     ctx.closePath();
     ctx.stroke();
 
-    // Jika angin lintang aktif, papar kesan Advancing (+V) vs Retreating (-V)
-    if (windV > 0.4) {
-      const advX = Math.min(W - 10, ox + (uAct + windV) * scaleX);
+    // Label Vektor W & vi
+    ctx.fillStyle = actColor;
+    ctx.font = 'bold 8px Inter, sans-serif';
+    ctx.fillText('W', (ox + ax) * 0.5 - 8, (oy + ay) * 0.5 - 3);
+    ctx.fillText('vi', Math.min(W - 14, ax + 3), (oy + ay) * 0.5 + 3);
+
+    // Bar Julat Advancing/Retreating jika angin lintang aktif
+    if (windV > 0.3) {
+      const advX = Math.min(W - 8, ox + (uAct + windV) * scaleX);
       const retX = Math.max(ox + 6, ox + Math.max(2, uAct - windV) * scaleX);
       ctx.strokeStyle = '#06b6d4';
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(retX, oy + 4);
       ctx.lineTo(advX, oy + 4);
       ctx.stroke();
-      ctx.fillStyle = '#0e7490';
-      ctx.font = 'bold 8px Inter, sans-serif';
-      ctx.fillText(`Adv/Ret ±${windV.toFixed(1)} m/s`, W - 82, 12);
     }
 
+    // Label Bawah: Nilai U semasa vs Hover
     ctx.fillStyle = actColor;
     ctx.font = 'bold 8.5px Consolas, monospace';
-    ctx.fillText(`U=${uAct.toFixed(0)}m/s (${activeMot.id})`, ox + 2, oy - 3);
+    ctx.fillText(`U=${uAct.toFixed(1)} m/s (${activeMot.id})`, ox, H - 3);
     ctx.fillStyle = '#64748b';
-    ctx.fillText(`Hover=${uBase.toFixed(0)}`, W - 64, H - 4);
+    ctx.textAlign = 'right';
+    ctx.fillText(`Hover: ${uBase.toFixed(1)}`, W - 6, H - 3);
+    ctx.textAlign = 'left';
   }
 
   // --- KANVAS 2: Osiloskop PID Masa Nyata (Sudut Olengan θ vs Masa t) ---
@@ -787,24 +821,29 @@ export function drawQuadRightCharts(p, m, mix, fcSim, c1, c2, c3, badgeEl) {
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(0, 0, W, H);
 
-    const midY = H * 0.54;
-    const scaleY = (H * 0.38) / 35; // ±35° muat penuh
+    // Kawasan plot dengan ruang atas bersih (y: 18 hingga H-8)
+    const topY = 18;
+    const botY = H - 8;
+    const midY = (topY + botY) * 0.5;
+    const maxDeg = 65;
+    const scaleY = (botY - midY) / maxDeg;
 
-    // Grid & Garisan Sasaran 0°
+    // Garisan Rujukan +30°, 0°, -30°
     ctx.strokeStyle = '#1e293b';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(0, midY - 15 * scaleY); ctx.lineTo(W, midY - 15 * scaleY);
-    ctx.moveTo(0, midY + 15 * scaleY); ctx.lineTo(W, midY + 15 * scaleY);
+    ctx.moveTo(6, midY - 30 * scaleY); ctx.lineTo(W - 24, midY - 30 * scaleY);
+    ctx.moveTo(6, midY + 30 * scaleY); ctx.lineTo(W - 24, midY + 30 * scaleY);
     ctx.stroke();
 
+    // Garisan Sasaran 0° (Hijau Putus-Putus)
     ctx.save();
     ctx.setLineDash([4, 3]);
     ctx.strokeStyle = '#22c55e';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.moveTo(0, midY);
-    ctx.lineTo(W, midY);
+    ctx.moveTo(6, midY);
+    ctx.lineTo(W - 24, midY);
     ctx.stroke();
     ctx.restore();
 
@@ -814,21 +853,31 @@ export function drawQuadRightCharts(p, m, mix, fcSim, c1, c2, c3, badgeEl) {
     ctx.lineWidth = 2.0;
     ctx.beginPath();
     for (let i = 0; i < hist.length; i++) {
-      const x = (i / Math.max(1, hist.length - 1)) * (W - 12) + 6;
-      const y = Math.max(16, Math.min(H - 6, midY - hist[i] * scaleY));
+      const x = (i / Math.max(1, hist.length - 1)) * (W - 34) + 6;
+      const y = Math.max(topY + 2, Math.min(botY - 2, midY - hist[i] * scaleY));
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
     ctx.stroke();
 
-    ctx.fillStyle = '#e2e8f0';
-    ctx.font = 'bold 9.2px Inter, sans-serif';
-    ctx.fillText('2. Osiloskop PID (Sudut θ vs Masa)', 7, 12);
+    // Label Skala Paksi Y (Kanan)
+    ctx.font = '7.5px Consolas, monospace';
+    ctx.fillStyle = '#64748b';
+    ctx.fillText('+30°', W - 22, midY - 30 * scaleY + 3);
+    ctx.fillText('-30°', W - 22, midY + 30 * scaleY + 3);
     ctx.fillStyle = '#4ade80';
+    ctx.font = 'bold 8px Consolas, monospace';
+    ctx.fillText('0°', W - 18, midY + 3);
+
+    // Bar Tajuk Atas
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = 'bold 9px Inter, sans-serif';
+    ctx.fillText('2. Osiloskop PID (Sudut θ)', 7, 12);
+    ctx.fillStyle = !mix.fcEnabled || mix.saturated ? '#fb923c' : '#38bdf8';
     ctx.font = 'bold 8.5px Consolas, monospace';
-    ctx.fillText('0°', W - 18, midY - 3);
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillText(`θ=${mix.rollErrDeg >= 0 ? '+' : ''}${mix.rollErrDeg.toFixed(1)}°`, W - 56, 12);
+    ctx.textAlign = 'right';
+    ctx.fillText(`θ=${mix.rollErrDeg >= 0 ? '+' : ''}${mix.rollErrDeg.toFixed(1)}°`, W - 6, 12);
+    ctx.textAlign = 'left';
   }
 
   // --- KANVAS 3: Peta Aliran 4 Bidang Kejuruteraan (Blok Hidup) ---
@@ -840,8 +889,8 @@ export function drawQuadRightCharts(p, m, mix, fcSim, c1, c2, c3, badgeEl) {
     ctx.fillRect(0, 0, W, H);
 
     ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 9.2px Inter, sans-serif';
-    ctx.fillText('3. Orkestra 4 Bidang Kejuruteraan (Gelung Tertutup)', 6, 12);
+    ctx.font = 'bold 9px Inter, sans-serif';
+    ctx.fillText('3. Orkestra 4 Bidang (Gelung Tertutup)', 7, 12);
 
     const active = Math.abs(mix.rollErrDeg) > 1.0 || mix.windMs > 0.3 || Math.abs(mix.deltaPwmPct) > 1.5;
     const blocks = [

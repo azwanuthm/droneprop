@@ -381,7 +381,27 @@
         </div>
       </div>
 
-      <!-- 3. Kotak Gelap: Imbangan 4 Rotor & Motor Mixing -->
+      <!-- 3. Flight Controller (PID) & Gangguan Angin Lintang -->
+      <div class="rounded-xl bg-amber-50/70 p-2.5 border border-amber-200 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-amber-950">3. Flight Controller (PID) &amp; Angin</span>
+          <label class="inline-flex items-center gap-1.5 text-[10.5px] font-extrabold text-emerald-800 bg-white border border-emerald-300 rounded-full px-2 py-0.5 cursor-pointer">
+            <input id="chkFcPid" type="checkbox" checked class="accent-emerald-600" />
+            <span id="lblFcState">FC: ON</span>
+          </label>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button id="btnWindGust" class="col-span-2 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white py-1.5 text-[11px] font-extrabold shadow-sm">⚡ Tiup Angin Lintang (Gust)</button>
+          <button id="btnFcReset" class="rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 py-1.5 text-[10.5px] font-bold">Reset 0°</button>
+        </div>
+        <div>
+          <div class="flex justify-between text-[10.5px]"><span>Angin Sisi Berterusan:</span><strong id="valWindSteady">0.0 m/s</strong></div>
+          <input id="inpWindSteady" type="range" min="0" max="10" step="0.5" value="0" class="w-full accent-cyan-600" />
+        </div>
+        <p class="text-[9.5px] text-amber-900/90 leading-snug">Uji perbandingan: matikan <strong>FC (OFF)</strong> lalu tekan <em>Tiup Angin</em> untuk lihat mengapa dron mustahil terbang tanpa kawalan PID!</p>
+      </div>
+
+      <!-- 4. Kotak Gelap: Imbangan 4 Rotor & Motor Mixing -->
       <div class="rounded-xl bg-slate-900 p-3 text-slate-100 font-mono text-[10.5px] space-y-1.5 border border-slate-700">
         <div class="flex items-center justify-between border-b border-slate-700 pb-1 font-sans">
           <span class="font-bold text-xs text-white">Imbangan 4 Rotor</span>
@@ -405,7 +425,7 @@
     <!-- Panel Kanan Atas: Graf 2D -->
     <aside class="shrink-0 rounded-2xl bg-white/92 p-3 shadow-lg backdrop-blur-md border border-slate-200/90 space-y-2">
       <div class="flex items-center justify-between gap-2">
-        <div class="text-xs font-extrabold text-slate-800">Analisis Keratan &amp; Span</div>
+        <div id="rightPanelTitle" class="text-xs font-extrabold text-slate-800">Analisis Keratan &amp; Span</div>
         <select id="selStation" class="rounded-lg border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold">
           <option value="2">Pangkal (~25%R)</option>
           <option value="9">Tengah (~55%R)</option>

@@ -8,7 +8,7 @@ import { solveBEMT, enforceConstraints } from './aeroMath.js';
 import { createViewer } from './viewer3D.js';
 import { rebuildProp3D } from './propBuilder.js';
 import { rebuildDuct3D } from './ductBuilder.js';
-import { createQuadSystem, computeQuadMixing } from './quadBuilder.js';
+import { createQuadSystem, computeQuadMixing, createFcSimulator, drawQuadRightCharts } from './quadBuilder.js';
 import { drawCharts2D } from './charts2D.js';
 import { buildReportText, downloadHTMLReport } from './paramExporter.js';
 
@@ -19,6 +19,7 @@ let activeWorkspace = 'prop';
 let lastMetrics = null;
 const quadSystem = createQuadSystem(viewer.scene);
 let lastQuadMix = null;
+const fcSim = createFcSimulator();
 
 function readState() {
   const rawP = {
@@ -188,9 +189,11 @@ function updateAll() {
     updateQuadControlsUI(p, m);
   }
 
-  // Graf 2D
-  const stIdx = Number($('selStation').value);
-  drawCharts2D(p, m, stIdx, $('canvasAirfoil'), $('canvasTriangle'), $('canvasSpan'), $('stationBadge'));
+  // Graf 2D (Tab 1/2: Keratan & Span | Tab 3: FC PID & Segitiga Halaju Dinamik)
+  if (!isQuadWs) {
+    const stIdx = Number($('selStation').value);
+    drawCharts2D(p, m, stIdx, $('canvasAirfoil'), $('canvasTriangle'), $('canvasSpan'), $('stationBadge'));
+  }
 }
 
 // --- Penukar Workspace (3 Tab) ---
@@ -206,7 +209,7 @@ function updateQuadControlsUI(p, m) {
   $('valQRoll').textContent = `${ctrl.roll > 0 ? '+' : ''}${ctrl.roll}%`;
   $('valQYaw').textContent = `${ctrl.yaw > 0 ? '+' : ''}${ctrl.yaw}%`;
 
-  const mix = computeQuadMixing(ctrl, p, m);
+  const mix = computeQuadMixing(ctrl, p, m, fcSim.sim);
   lastQuadMix = mix;
   quadSystem.updateVisuals(mix, p);
 
@@ -234,9 +237,14 @@ function updateQuadControlsUI(p, m) {
     const el = $(`qM${idx + 1}`);
     if (el) {
       el.textContent = `${Math.round(mot.rpm).toLocaleString()} rpm (${mot.thrustGf.toFixed(0)}g)`;
-      el.className = mot.rawU > 1.0 ? 'text-rose-400 font-bold' : 'text-slate-200';
+      el.className = mot.rawU > 1.0 ? 'text-rose-400 font-bold' : (mot.isFightingWind ? 'text-amber-300 font-bold' : 'text-slate-200');
     }
   });
+
+  drawQuadRightCharts(
+    p, m, mix, fcSim.sim,
+    $('canvasAirfoil'), $('canvasTriangle'), $('canvasSpan'), $('stationBadge')
+  );
 }
 
 function setQuadScenario(sceneKey) {
@@ -278,6 +286,11 @@ function switchWorkspace(ws) {
   $('wsQuad').classList.toggle('hidden', !isQuad);
   $('wsQuad').classList.toggle('flex', isQuad);
   if ($('quadHudBanner')) $('quadHudBanner').classList.toggle('hidden', !isQuad);
+  if ($('rightPanelTitle')) {
+    $('rightPanelTitle').textContent = isQuad ? 'FC (PID) & Segitiga Halaju' : 'Analisis Keratan & Span';
+  }
+  if ($('selStation')) $('selStation').classList.toggle('hidden', isQuad);
+  if (isQuad) fcSim.reset();
 
   const activeCls = 'rounded-lg bg-white py-1.5 text-[11px] font-extrabold text-blue-700 shadow-sm';
   const idleCls = 'rounded-lg py-1.5 text-[11px] font-bold text-slate-600 hover:text-slate-900';
@@ -306,6 +319,28 @@ $('btnQuadNeutral').addEventListener('click', () => setQuadScenario('hover'));
   $(id).addEventListener('input', () => {
     if (lastMetrics) updateQuadControlsUI(lastMetrics.p, lastMetrics.m);
   });
+});
+$('chkFcPid').addEventListener('change', (e) => {
+  fcSim.sim.fcEnabled = e.target.checked;
+  $('lblFcState').textContent = e.target.checked ? 'FC: ON' : 'FC: OFF';
+  $('lblFcState').parentElement.className = e.target.checked
+    ? 'inline-flex items-center gap-1.5 text-[10.5px] font-extrabold text-emerald-800 bg-white border border-emerald-300 rounded-full px-2 py-0.5 cursor-pointer'
+    : 'inline-flex items-center gap-1.5 text-[10.5px] font-extrabold text-rose-700 bg-rose-50 border border-rose-300 rounded-full px-2 py-0.5 cursor-pointer';
+});
+$('btnWindGust').addEventListener('click', () => {
+  fcSim.triggerGust(9.0);
+});
+$('btnFcReset').addEventListener('click', () => {
+  $('inpWindSteady').value = 0;
+  $('valWindSteady').textContent = '0.0 m/s';
+  fcSim.sim.steadyWindMs = 0;
+  fcSim.reset();
+  if (lastMetrics) updateQuadControlsUI(lastMetrics.p, lastMetrics.m);
+});
+$('inpWindSteady').addEventListener('input', (e) => {
+  const w = Number(e.target.value);
+  fcSim.sim.steadyWindMs = w;
+  $('valWindSteady').textContent = `${w.toFixed(1)} m/s`;
 });
 
 // --- Pratetap Industri ---
@@ -488,8 +523,11 @@ function scheduleUpdate() {
   clearTimeout(debounceTimer);
   debounceTimer = setTimeout(updateAll, 25);
 }
+const QUAD_ONLY_IDS = new Set([
+  'chkSectionCut', 'chkSpin', 'inpQThrottle', 'inpQPitch', 'inpQRoll', 'inpQYaw', 'chkFcPid', 'inpWindSteady'
+]);
 document.querySelectorAll('input, select').forEach((el) => {
-  if (el.id !== 'chkSectionCut' && el.id !== 'chkSpin') {
+  if (!QUAD_ONLY_IDS.has(el.id)) {
     el.addEventListener('input', scheduleUpdate);
     el.addEventListener('change', scheduleUpdate);
   }
@@ -502,7 +540,10 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   if (lastMetrics) {
     if (activeWorkspace === 'quad') {
+      fcSim.step(dt, lastMetrics.p, lastMetrics.m);
+      updateQuadControlsUI(lastMetrics.p, lastMetrics.m);
       quadSystem.stepSpin(lastQuadMix, dt);
+      quadSystem.stepWind(fcSim.sim.windEffMs, dt);
     } else if ($('chkSpin').checked) {
       const dir = lastMetrics.p.rotationDir === 'CW' ? -1 : 1;
       viewer.propGroup.rotation.z += dir * lastMetrics.m.omega * dt * 0.008;

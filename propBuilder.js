@@ -78,13 +78,13 @@ function getNormalizedDT(u, metrics) {
 // Penjana Kad Terapung 3D (Gaya Gelap Separa Lutsinar ala Studio CAD Sayap)
 function makeFloatingCardSprite(title, line1, accentHex = '#38bdf8') {
   const canvas = document.createElement('canvas');
-  canvas.width = 460;
+  canvas.width = 490;
   canvas.height = 104;
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   // Latar kad gelap separa lutsinar
-  ctx.fillStyle = 'rgba(30, 41, 59, 0.90)';
+  ctx.fillStyle = 'rgba(30, 41, 59, 0.92)';
   ctx.beginPath();
   ctx.roundRect(6, 6, canvas.width - 12, canvas.height - 12, 14);
   ctx.fill();
@@ -102,17 +102,19 @@ function makeFloatingCardSprite(title, line1, accentHex = '#38bdf8') {
   ctx.roundRect(6, 6, canvas.width - 12, canvas.height - 12, 14);
   ctx.stroke();
 
-  // Tajuk (Atas)
+  const maxTxtW = canvas.width - 44;
+
+  // Tajuk (Atas) — dijamin tidak terpotong dengan maxWidth
   ctx.fillStyle = accentHex;
-  ctx.font = 'bold 21px Inter, Segoe UI, Arial, sans-serif';
+  ctx.font = 'bold 20px Inter, Segoe UI, Arial, sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(title, 28, 34);
+  ctx.fillText(title, 26, 34, maxTxtW);
 
-  // Maklumat Metrik (Bawah)
+  // Maklumat Metrik (Bawah) — dijamin tidak terpotong dengan maxWidth
   ctx.fillStyle = '#f8fafc';
-  ctx.font = 'bold 23px Consolas, Inter, monospace';
-  ctx.fillText(line1, 28, 70);
+  ctx.font = 'bold 21.5px Consolas, Inter, monospace';
+  ctx.fillText(line1, 26, 70, maxTxtW);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.needsUpdate = true;
@@ -364,7 +366,7 @@ export function rebuildProp3D(p, viewer, opts) {
   // 4. Kad Terapung 3D (Label 3D) — diletakkan dalam axisGroup supaya kekal stabil & tidak ganggu eksport STL
   if (opts.showLabels && m) {
     const cardW = Math.max(38, rTip * 0.86);
-    const cardH = cardW * (104 / 460);
+    const cardH = cardW * (104 / 490);
     const leaderMat = new THREE.LineBasicMaterial({ color: '#64748b', transparent: true, opacity: 0.7 });
 
     const addCard = (anchorPos, cardPos, title, line1, accentHex) => {
@@ -382,7 +384,8 @@ export function rebuildProp3D(p, viewer, opts) {
     m.stations.forEach((st) => {
       if (st.dTdr > peakSt.dTdr) peakSt = st;
     });
-    const hasStall = m.stations.some((st) => st.stalled);
+    // Hanya tandakan STALL pada Kad Zon Puncak jika stesen puncak atau zon kerja utama (>=40%R) benar-benar stall
+    const workingZoneStall = Boolean(peakSt.stalled) || m.stations.some((st) => st.rOverR >= 0.40 && st.stalled);
     const tipSt = m.stations[m.stations.length - 1] || peakSt;
 
     // Kad 1: Atas Hab — Tujahan & Kecekapan
@@ -404,9 +407,9 @@ export function rebuildProp3D(p, viewer, opts) {
     addCard(
       new THREE.Vector3(rPeak, 0, zPeak + 2),
       new THREE.Vector3(rPeak * 0.92, rTip * 0.34, zPeak + Math.max(18, rTip * 0.28)),
-      hasStall ? `ZON PUNCAK dT/dr (${peakPct}%R · ⚠ STALL)` : `ZON PUNCAK dT/dr (${peakPct}%R · SELAMAT)`,
+      workingZoneStall ? `ZON PUNCAK dT/dr (${peakPct}%R · ⚠ STALL)` : `ZON PUNCAK dT/dr (${peakPct}%R · SELAMAT)`,
       `α=${peakSt.alphaDeg.toFixed(1)}° | CL=${peakSt.cl.toFixed(2)} | Re=${Math.round(peakSt.Re / 1000)}k`,
-      hasStall ? '#f87171' : '#fb923c'
+      workingZoneStall ? '#f87171' : '#fb923c'
     );
 
     // Kad 3: Hujung Bilah (100%R) — Pusaran Hujung & Tip Speed

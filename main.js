@@ -275,7 +275,7 @@ function updateQuadControlsUI(p, m) {
       warn: 'bg-amber-50/95 text-amber-900 border-amber-300',
       error: 'bg-rose-600/95 text-white border-rose-700 animate-pulse'
     };
-    hud.className = `fixed top-14 left-1/2 -translate-x-1/2 z-20 rounded-xl px-4 py-1.5 text-xs font-extrabold shadow-md backdrop-blur-md border transition-all ${hudStyles[mix.hudLevel] || hudStyles.ok}`;
+    hud.className = `${activeWorkspace !== 'quad' ? 'hidden ' : ''}fixed top-14 left-1/2 -translate-x-1/2 z-20 rounded-xl px-4 py-1.5 text-xs font-extrabold shadow-md backdrop-blur-md border transition-all ${hudStyles[mix.hudLevel] || hudStyles.ok}`;
   }
   $('quadTipBox').textContent = mix.tipText;
   $('qThrustVsW').textContent = `${mix.totalThrustGf.toFixed(0)} / ${mix.weightGf.toFixed(0)} gf`;
@@ -468,8 +468,10 @@ document.querySelectorAll('.preset-btn').forEach((btn) => {
 
 document.querySelectorAll('.view-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
-    const rMm = (Number($('inpDiam').value) * 25.4) / 2;
-    viewer.setCameraView(btn.dataset.view, rMm);
+    const distRef = activeWorkspace === 'quad'
+      ? quadSystem.getArmLen() * 1.65
+      : (Number($('inpDiam').value) * 25.4) / 2;
+    viewer.setCameraView(btn.dataset.view, distRef);
   });
 });
 
@@ -548,7 +550,13 @@ $('btnStlProp').addEventListener('click', () => {
 });
 $('btnObjProp').addEventListener('click', () => {
   viewer.propGroup.updateMatrixWorld(true);
-  const txt = new OBJExporter().parse(viewer.propGroup);
+  // Tapis keluar garisan visual (Pusaran Tip & Ribs) supaya fail .OBJ hanya mengandungi mesh pepejal bersih
+  const cleanGroup = new THREE.Group();
+  viewer.propGroup.children.forEach((child) => {
+    if (child.isMesh) cleanGroup.add(child.clone());
+  });
+  cleanGroup.updateMatrixWorld(true);
+  const txt = new OBJExporter().parse(cleanGroup);
   downloadBlob(new Blob([txt], { type: 'text/plain' }), `${getBaseName('Propeller')}.obj`);
 });
 $('btnStlDuct').addEventListener('click', () => {

@@ -172,7 +172,12 @@ function updateAll() {
   const isQuadWs = activeWorkspace === 'quad';
   rebuildProp3D(p, viewer, {
     showRibs: !isDuctWs && !isQuadWs && $('chkRibs').checked,
-    showAxis: !isQuadWs && $('chkAxis').checked
+    showAxis: !isQuadWs && $('chkAxis').checked,
+    showContour: !isQuadWs && $('chkContour').checked,
+    showLabels: !isQuadWs && $('chkLabels3D').checked,
+    showVortex: !isQuadWs && $('chkVortex').checked,
+    transparent: !isQuadWs && $('chkTransparent').checked,
+    metrics: m
   });
 
   rebuildDuct3D(p, d, viewer, {
@@ -338,6 +343,9 @@ function switchWorkspace(ws) {
   $('wsQuad').classList.toggle('hidden', !isQuad);
   $('wsQuad').classList.toggle('flex', isQuad);
   if ($('quadHudBanner')) $('quadHudBanner').classList.toggle('hidden', !isQuad);
+  if ($('topPropVisBar')) $('topPropVisBar').classList.toggle('hidden', isQuad);
+  if ($('wrapLbl3D')) $('wrapLbl3D').classList.toggle('hidden', isQuad);
+  if ($('wrapTrans')) $('wrapTrans').classList.toggle('hidden', isQuad);
   if ($('rightPanelTitle')) {
     $('rightPanelTitle').textContent = isQuad ? 'FC (PID) & Segitiga Halaju' : 'Analisis Keratan & Span';
   }

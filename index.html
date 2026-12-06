@@ -17,17 +17,47 @@
   <!-- Kanvas 3D Skrin Penuh -->
   <div id="canvasWrap"></div>
 
-  <!-- Bar Kamera & Pemeriksaan Atas Tengah -->
-  <div class="fixed top-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 rounded-full bg-white/92 px-2.5 py-1.5 shadow-lg backdrop-blur-md border border-slate-200/90">
-    <button data-view="iso" class="view-btn rounded-full px-3 py-1 text-xs font-bold text-slate-700 hover:bg-blue-50 hover:text-blue-700">Isometrik</button>
-    <button data-view="front" class="view-btn rounded-full px-3 py-1 text-xs font-bold text-slate-700 hover:bg-blue-50 hover:text-blue-700">Depan</button>
-    <button data-view="side" class="view-btn rounded-full px-3 py-1 text-xs font-bold text-slate-700 hover:bg-blue-50 hover:text-blue-700">Sisi</button>
-    <button data-view="top" class="view-btn rounded-full px-3 py-1 text-xs font-bold text-slate-700 hover:bg-blue-50 hover:text-blue-700">Atas</button>
-    <span class="h-4 w-px bg-slate-200 mx-1"></span>
-    <label class="flex items-center gap-1.5 px-2 text-xs font-bold text-slate-700 cursor-pointer">
-      <input id="chkSectionCut" type="checkbox" class="accent-blue-600" /> Keratan
-    </label>
-    <a href="./panduan.html" target="_blank" class="ml-1 rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700 hover:bg-blue-100">Panduan BEMT ↗</a>
+  <!-- Bar Kamera & Kawalan Visual Bersepadu (2 Baris, Tengah Atas) -->
+  <div class="fixed top-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5">
+    <!-- Baris 1: Sudut Kamera & Mod Model -->
+    <div class="flex items-center gap-1 rounded-full bg-white/92 px-3 py-1 shadow-lg backdrop-blur-md border border-slate-200/90">
+      <button data-view="iso" class="view-btn rounded-full px-2.5 py-1 text-[11.5px] font-bold text-slate-700 hover:bg-blue-50 hover:text-blue-700">Isometrik</button>
+      <button data-view="front" class="view-btn rounded-full px-2.5 py-1 text-[11.5px] font-bold text-slate-700 hover:bg-blue-50 hover:text-blue-700">Depan</button>
+      <button data-view="side" class="view-btn rounded-full px-2.5 py-1 text-[11.5px] font-bold text-slate-700 hover:bg-blue-50 hover:text-blue-700">Sisi</button>
+      <button data-view="top" class="view-btn rounded-full px-2.5 py-1 text-[11.5px] font-bold text-slate-700 hover:bg-blue-50 hover:text-blue-700">Atas</button>
+      <span class="h-4 w-px bg-slate-200 mx-1"></span>
+      <label id="wrapLbl3D" class="flex items-center gap-1 px-1.5 text-[11px] font-bold text-slate-700 cursor-pointer">
+        <input id="chkLabels3D" type="checkbox" checked class="accent-blue-600" /> Label 3D
+      </label>
+      <label id="wrapTrans" class="flex items-center gap-1 px-1.5 text-[11px] font-bold text-slate-700 cursor-pointer">
+        <input id="chkTransparent" type="checkbox" class="accent-blue-600" /> Lutsinar
+      </label>
+      <label class="flex items-center gap-1 px-1.5 text-[11px] font-bold text-slate-700 cursor-pointer">
+        <input id="chkSectionCut" type="checkbox" class="accent-blue-600" /> Keratan
+      </label>
+    </div>
+
+    <!-- Baris 2: Lapisan Fizik Propeller (Tab 1 & 2 sahaja — automatik sembunyi di Tab 3) -->
+    <div id="topPropVisBar" class="flex items-center gap-2 rounded-full bg-white/92 px-3 py-1 shadow-md backdrop-blur-md border border-slate-200/90 text-[10.5px] font-bold text-slate-700">
+      <label class="flex items-center gap-1.5 cursor-pointer">
+        <input id="chkContour" type="checkbox" checked class="accent-blue-600" />
+        <span>Peta dT/dr</span>
+        <span class="inline-block h-2 w-12 rounded-full border border-slate-300" style="background:linear-gradient(90deg,#1d4ed8 0%,#06b6d4 25%,#10b981 50%,#facc15 72%,#f97316 88%,#dc2626 100%);" title="Rendah (Biru) → Puncak Tujahan (Merah)"></span>
+      </label>
+      <span class="h-3.5 w-px bg-slate-200"></span>
+      <label class="flex items-center gap-1 cursor-pointer">
+        <input id="chkVortex" type="checkbox" checked class="accent-blue-600" /> Pusaran Tip
+      </label>
+      <label class="flex items-center gap-1 cursor-pointer">
+        <input id="chkRibs" type="checkbox" class="accent-blue-600" /> Ribs
+      </label>
+      <label class="flex items-center gap-1 cursor-pointer">
+        <input id="chkAxis" type="checkbox" checked class="accent-blue-600" /> Paksi (+Z)
+      </label>
+      <label class="flex items-center gap-1 cursor-pointer">
+        <input id="chkSpin" type="checkbox" class="accent-blue-600" /> Putar
+      </label>
+    </div>
   </div>
 
   <!-- Sepanduk HUD Status & Amaran Penerbangan (Khusus untuk Tab 3: Kawalan Dron) -->
@@ -246,11 +276,7 @@
       </details>
 
       <!-- Paparan Visual -->
-      <div class="space-y-1 text-[11px] font-medium text-slate-700 px-1">
-        <label class="flex items-center gap-2 cursor-pointer"><input id="chkSpin" type="checkbox" class="accent-blue-600" /> Putarkan Propeller (Animasi CW/CCW)</label>
-        <label class="flex items-center gap-2 cursor-pointer"><input id="chkRibs" type="checkbox" checked class="accent-blue-600" /> Papar Keratan Bilah (Ribs)</label>
-        <label class="flex items-center gap-2 cursor-pointer"><input id="chkAxis" type="checkbox" checked class="accent-blue-600" /> Paksi &amp; Arah Tujahan (+Z)</label>
-      </div>
+
 
       <!-- Eksport CAD & Laporan -->
       <div class="pt-2 border-t border-slate-200 space-y-1.5">

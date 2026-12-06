@@ -626,11 +626,12 @@ export function buildHTMLReport(p, d, m, quad = null) {
     .card-bad h4 { margin: 0 0 4px; font-size: 12.1px; color: #b91c1c; }
     .card-good { background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; padding: 10px 13px; }
     .card-good h4 { margin: 0 0 4px; font-size: 12.1px; color: #047857; }
-    .do-dont-acc { margin-top: 18px; border: 1.5px solid #cbd5e1; border-radius: 10px; background: #f8fafc; padding: 10px 14px; }
-    .do-dont-acc summary { cursor: pointer; font-weight: 800; font-size: 13px; color: #1d4ed8; text-transform: uppercase; letter-spacing: 0.3px; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+    .do-dont-acc { margin-top: 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; background: #f8fafc; padding: 10px 14px; break-inside: avoid; }
+    .do-dont-acc summary { cursor: pointer; font-weight: 800; font-size: 12.6px; color: #1d4ed8; text-transform: uppercase; letter-spacing: 0.3px; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .do-dont-acc summary::-webkit-details-marker { display: none; }
-    .do-dont-acc summary::after { content: "▸ Klik untuk Buka / Tutup"; font-size: 11px; font-weight: 700; color: #64748b; text-transform: none; }
-    .do-dont-acc[open] summary::after { content: "▾ Tutup Panduan"; }
+    .do-dont-acc summary::after { content: "▸ Klik untuk Buka"; font-size: 11px; font-weight: 700; color: #64748b; text-transform: none; white-space: nowrap; }
+    .do-dont-acc[open] summary::after { content: "▾ Tutup"; }
+    .acc-body { margin-top: 10px; padding-top: 8px; border-top: 1px solid #e2e8f0; }
     .calc-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 11px 15px; margin-top: 8px; font-size: 12.2px; }
     .study-box { background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 8px; padding: 11px 15px; margin-top: 8px; font-size: 12.2px; }
     .mono { font-family: Consolas, 'Courier New', monospace; font-weight: 700; color: #0f172a; background: #e2e8f0; padding: 1px 4px; border-radius: 3px; }
@@ -783,13 +784,6 @@ export function buildHTMLReport(p, d, m, quad = null) {
   <h3>Penanda Aras Industri (Sanity Check Gauges)</h3>
   <div class="gauge-grid">${gaugesHTML}</div>
 
-  <h3>Analisis Kepekaan "Apa Akan Jadi Jika...?" (What-If Trade-Off)</h3>
-  <p>Simulasi automatik terhadap reka bentuk semasa anda untuk melihat kesan langsung perubahan satu parameter terhadap tujahan, arus, dan masa terbang:</p>
-  <table>
-    <tr><th>Perubahan Eksperimen</th><th>Tujahan (1 Prop)</th><th>Arus / Motor</th><th>Kecekapan (gf/W)</th><th>Anggaran Hover</th></tr>
-    ${buildWhatIfRows(p, d, m)}
-  </table>
-
   <h3>Audit Niat Reka Bentuk vs. Realiti Fizik (Design Intent Check)</h3>
   <p class="bridge">Semakan automatik ini membandingkan tetapan geometri dan bahan yang anda pilih dengan had fizik sebenar:</p>
   ${buildDesignIntentAuditHTML(p, d, m)}
@@ -809,18 +803,8 @@ export function buildHTMLReport(p, d, m, quad = null) {
     </ul>
   </div>
 
-  <!-- BAHAGIAN 7: PANDUAN CFD -->
-  <h2>7. Panduan Persediaan Simulasi CFD (SolidWorks Flow Simulation / ANSYS)</h2>
-  <ol>
-    <li><strong>Import Multi-Body (.STEP):</strong> Gunakan <em>STEP: Multi-Body CFD</em> untuk mendapatkan Propeller, Rotating Domain, dan Duct (jika aktif) pada paksi sama dalam unit <strong>mm</strong>.</li>
-    <li><strong>Domain External Flow:</strong> Tetapkan ruang udara sekurang-kurangnya <strong>5×D</strong> di atas/tepi dan <strong>10×D</strong> di bawah (-Z) untuk aliran <em>downwash</em> penuh.</li>
-    <li><strong>Rotating Region (MRF / Sliding):</strong> Tetapkan silinder domain sebagai <em>Local Rotating Region</em> dengan <strong>ω = ${m.omega.toFixed(2)} rad/s</strong> (${p.rotationDir === 'CCW' ? '+Z CCW' : '-Z CW'}), dan tandakan silinder sebagai <em>Disabled Solid</em>.</li>
-    <li><strong>Model Gelora &amp; Mesh:</strong> Pada Re@75%R = ${Math.round(m.re75).toLocaleString()}, gunakan <strong>Laminar and Turbulent</strong> (SWFS) atau <strong>k-ω SST</strong> (ANSYS) dengan sel hujung bilah ≤ <strong>${minCellMm} mm</strong>.</li>
-    <li><strong>Matlamat (Goals):</strong> Rekod <em>Surface Goal</em> bagi <strong>Force (Z)</strong> [Thrust] dan <strong>Torque (Z)</strong> [Tork] pada permukaan propeller sehingga menumpu.</li>
-  </ol>
-
-  <!-- BAHAGIAN 8: PENGESAHAN KAWALAN QUADCOPTER & KESTABILAN PID (TAB 3) -->
-  <h2 class="page-break">8. Pengesahan Kawalan Quadcopter &amp; Kestabilan Flight Controller (Tab 3)</h2>
+  <!-- BAHAGIAN 7: PENGESAHAN KAWALAN QUADCOPTER & KESTABILAN PID (TAB 3) -->
+  <h2 class="page-break">7. Pengesahan Kawalan Quadcopter &amp; Kestabilan Flight Controller (Tab 3)</h2>
   <p style="font-size:11.8px;color:#475569;margin-top:4px;">
     Bahagian ini menghubungkan prestasi aerodinamik 1 propeller (Tab 1) kepada dinamik sistem 4-rotor X-Frame (2×CW, 2×CCW) dan keupayaan gelung kawalan <strong>Flight Controller (PID)</strong> mengekalkan kestabilan penerbangan.
     ${qData.testedInTab3 ? '<em>(Direkod terus daripada sesi simulasi aktif Tab 3.)</em>' : '<em>(Anggaran automatik pada titik Hover Pegun berdasarkan prestasi Tab 1.)</em>'}
@@ -846,30 +830,63 @@ export function buildHTMLReport(p, d, m, quad = null) {
     ${qMotorRowsHTML}
   </table>
 
-  <!-- BAHAGIAN 9: JADUAL PENGESAHAN & REFLEKSI -->
-  <h2>9. Jadual Pengesahan &amp; Soalan Refleksi Laporan Makmal</h2>
-  <table>
-    <tr><th>Metrik Prestasi</th><th>Ramalan BEMT (Aplikasi)</th><th>Keputusan CFD / Thrust Stand</th><th>Perbezaan (%) &amp; Punca Fizikal</th></tr>
-    <tr><td>Daya Tujahan (N / gf)</td><td>${m.totalThrustN.toFixed(2)} N (${m.thrustGf.toFixed(0)} gf)</td><td></td><td></td></tr>
-    <tr><td>Tork Aci (N·m)</td><td>${m.totalTorqueNm.toFixed(4)} N·m</td><td></td><td></td></tr>
-    <tr><td>Kuasa Mekanikal (W)</td><td>${m.shaftPowerW.toFixed(1)} W</td><td></td><td></td></tr>
-    <tr><td>Kecekapan Tujahan (gf/W)</td><td>${m.effGfPerW.toFixed(2)} gf/W</td><td></td><td></td></tr>
-  </table>
-  <div class="study-box" style="margin-top:10px;">
-    <h3>Soalan Panduan Perbincangan Pelajar</h3>
-    <ol>
-      <li>Merujuk <strong>Graf 1</strong> dan <strong>Jadual 20 Stesen</strong>, mengapakah daya tujahan memuncak di zon 65%–85%R dan menjunam mendadak apabila menghampiri 100% hujung bilah?</li>
-      <li>Merujuk <strong>Graf 3 (RPM Sweep)</strong>, terangkan mengapa kecekapan (gf/W) sentiasa merosot apabila RPM dinaikkan, berdasarkan hubungan <em>T ∝ N<sup>2</sup></em> dan <em>P ∝ N<sup>3</sup></em>.</li>
-      <li>Merujuk jadual <strong>What-If Trade-Off</strong>, apakah kompromi utama antara menaikkan <em>Pitch</em> berbanding menambah bilangan bilah?</li>
-      <li>Bandingkan keputusan BEMT dengan simulasi CFD 3D anda—apakah punca utama perbezaan 5%–15% yang terhasil?</li>
-      <li><strong>Justifikasi Niat Reka Bentuk (Design Intent):</strong> Berdasarkan <em>Profil Niat Reka Bentuk</em> (Bahagian 1) dan <em>Audit Fizik</em> (Bahagian 5), adakah tetapan Pitch, Sweep, Rake, Tip Taper, dan Bahan anda berjaya memenuhi misi penerbangan yang disasarkan? Jika tidak, parameter manakah yang akan anda ubah dan mengapa?</li>
-      <li><strong>Integrasi Kawalan &amp; Kestabilan (Tab 3):</strong> Mengapakah quadcopter boleh mengalami <em>upper-end motor saturation</em> apabila Throttle dinaikkan hampir ke 100% dalam angin lintang walaupun TWR reka bentuk adalah tinggi? Seterusnya, terangkan apakah yang berlaku kepada arah relatif angin lintang terhadap badan dron (<em>Earth Frame vs. Body Frame</em>) sekiranya dron berpusing pada paksi Yaw (90°).</li>
-    </ol>
-  </div>
+  <!-- LAMPIRAN TAMBAHAN (ACCORDION TERTUTUP SECARA LALAI) -->
+  <h2 style="margin-top:24px;">Lampiran Tambahan &amp; Rujukan Makmal (Klik untuk Buka)</h2>
 
-  <!-- LAMPIRAN AKHIR (ACCORDION): DO & DON'T / SALAH VS. BETUL -->
+  <!-- LAMPIRAN A: ANALISIS KEPEKAAN WHAT-IF -->
   <details class="do-dont-acc">
-    <summary>Lampiran Rujukan Pelajar: Panduan "Do &amp; Don't" (Salah vs. Betul &amp; Perangkap Lazim)</summary>
+    <summary>Lampiran A: Analisis Kepekaan "Apa Akan Jadi Jika...?" (What-If Trade-Off)</summary>
+    <div class="acc-body">
+      <p style="font-size:11.8px;color:#475569;">Simulasi automatik terhadap reka bentuk semasa anda untuk melihat kesan langsung perubahan satu parameter terhadap tujahan, arus, dan masa terbang:</p>
+      <table>
+        <tr><th>Perubahan Eksperimen</th><th>Tujahan (1 Prop)</th><th>Arus / Motor</th><th>Kecekapan (gf/W)</th><th>Anggaran Hover</th></tr>
+        ${buildWhatIfRows(p, d, m)}
+      </table>
+    </div>
+  </details>
+
+  <!-- LAMPIRAN B: PANDUAN PERSEDIAAN SIMULASI CFD -->
+  <details class="do-dont-acc">
+    <summary>Lampiran B: Panduan Persediaan Simulasi CFD (SolidWorks Flow Simulation / ANSYS)</summary>
+    <div class="acc-body">
+      <ol>
+        <li><strong>Import Multi-Body (.STEP):</strong> Gunakan <em>STEP: Multi-Body CFD</em> untuk mendapatkan Propeller, Rotating Domain, dan Duct (jika aktif) pada paksi sama dalam unit <strong>mm</strong>.</li>
+        <li><strong>Domain External Flow:</strong> Tetapkan ruang udara sekurang-kurangnya <strong>5×D</strong> di atas/tepi dan <strong>10×D</strong> di bawah (-Z) untuk aliran <em>downwash</em> penuh.</li>
+        <li><strong>Rotating Region (MRF / Sliding):</strong> Tetapkan silinder domain sebagai <em>Local Rotating Region</em> dengan <strong>ω = ${m.omega.toFixed(2)} rad/s</strong> (${p.rotationDir === 'CCW' ? '+Z CCW' : '-Z CW'}), dan tandakan silinder sebagai <em>Disabled Solid</em>.</li>
+        <li><strong>Model Gelora &amp; Mesh:</strong> Pada Re@75%R = ${Math.round(m.re75).toLocaleString()}, gunakan <strong>Laminar and Turbulent</strong> (SWFS) atau <strong>k-ω SST</strong> (ANSYS) dengan sel hujung bilah ≤ <strong>${minCellMm} mm</strong>.</li>
+        <li><strong>Matlamat (Goals):</strong> Rekod <em>Surface Goal</em> bagi <strong>Force (Z)</strong> [Thrust] dan <strong>Torque (Z)</strong> [Tork] pada permukaan propeller sehingga menumpu.</li>
+      </ol>
+    </div>
+  </details>
+
+  <!-- LAMPIRAN C: JADUAL PENGESAHAN & SOALAN REFLEKSI -->
+  <details class="do-dont-acc">
+    <summary>Lampiran C: Jadual Pengesahan &amp; Soalan Refleksi Laporan Makmal</summary>
+    <div class="acc-body">
+      <table>
+        <tr><th>Metrik Prestasi</th><th>Ramalan BEMT (Aplikasi)</th><th>Keputusan CFD / Thrust Stand</th><th>Perbezaan (%) &amp; Punca Fizikal</th></tr>
+        <tr><td>Daya Tujahan (N / gf)</td><td>${m.totalThrustN.toFixed(2)} N (${m.thrustGf.toFixed(0)} gf)</td><td></td><td></td></tr>
+        <tr><td>Tork Aci (N·m)</td><td>${m.totalTorqueNm.toFixed(4)} N·m</td><td></td><td></td></tr>
+        <tr><td>Kuasa Mekanikal (W)</td><td>${m.shaftPowerW.toFixed(1)} W</td><td></td><td></td></tr>
+        <tr><td>Kecekapan Tujahan (gf/W)</td><td>${m.effGfPerW.toFixed(2)} gf/W</td><td></td><td></td></tr>
+      </table>
+      <div class="study-box" style="margin-top:10px;">
+        <h3>Soalan Panduan Perbincangan Pelajar</h3>
+        <ol>
+          <li>Merujuk <strong>Graf 1</strong> dan <strong>Jadual 20 Stesen</strong>, mengapakah daya tujahan memuncak di zon 65%–85%R dan menjunam mendadak apabila menghampiri 100% hujung bilah?</li>
+          <li>Merujuk <strong>Graf 3 (RPM Sweep)</strong>, terangkan mengapa kecekapan (gf/W) sentiasa merosot apabila RPM dinaikkan, berdasarkan hubungan <em>T ∝ N<sup>2</sup></em> dan <em>P ∝ N<sup>3</sup></em>.</li>
+          <li>Merujuk jadual <strong>What-If Trade-Off (Lampiran A)</strong>, apakah kompromi utama antara menaikkan <em>Pitch</em> berbanding menambah bilangan bilah?</li>
+          <li>Bandingkan keputusan BEMT dengan simulasi CFD 3D anda—apakah punca utama perbezaan 5%–15% yang terhasil?</li>
+          <li><strong>Justifikasi Niat Reka Bentuk (Design Intent):</strong> Berdasarkan <em>Profil Niat Reka Bentuk</em> (Bahagian 1) dan <em>Audit Fizik</em> (Bahagian 5), adakah tetapan Pitch, Sweep, Rake, Tip Taper, dan Bahan anda berjaya memenuhi misi penerbangan yang disasarkan? Jika tidak, parameter manakah yang akan anda ubah dan mengapa?</li>
+          <li><strong>Integrasi Kawalan &amp; Kestabilan (Tab 3):</strong> Mengapakah quadcopter boleh mengalami <em>upper-end motor saturation</em> apabila Throttle dinaikkan hampir ke 100% dalam angin lintang walaupun TWR reka bentuk adalah tinggi? Seterusnya, terangkan apakah yang berlaku kepada arah relatif angin lintang terhadap badan dron (<em>Earth Frame vs. Body Frame</em>) sekiranya dron berpusing pada paksi Yaw (90°).</li>
+        </ol>
+      </div>
+    </div>
+  </details>
+
+  <!-- LAMPIRAN D: DO & DON'T / SALAH VS. BETUL -->
+  <details class="do-dont-acc">
+    <summary>Lampiran D: Panduan "Do &amp; Don't" (Salah vs. Betul &amp; Perangkap Lazim)</summary>
     <p style="margin-top:8px;font-size:11.8px;color:#475569;">Ruangan ini diletakkan di pengakhiran laporan dalam bentuk <em>accordion</em> supaya bacaan utama kekal ringkas. Klik untuk menyemak 4 perangkap reka bentuk paling kerap dilakukan oleh pelajar:</p>
     <div class="grid-2">
       <div class="card-bad">
